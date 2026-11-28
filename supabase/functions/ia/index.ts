@@ -18,7 +18,7 @@
 // Publicar com verify_jwt = false: a própria função confere o login (getUser + farm_role) e o teste (ia_teste).
 import {createClient, type SupabaseClient} from 'npm:@supabase/supabase-js@2';
 import {buscarOficiais, type Oficial, textoOficiais, URL_AGROFIT, URL_ZARC} from './oficiais.ts';
-import {acoesQuebradas, conversa, erroGemini, esquemaBoletim, esquemaChat, fontesDaResposta, type Grupo, instrucaoAssistente, instrucaoFoto, instrucaoTecnica, lerChat, lerDiagnostico, MAX_FOTOS, TIPOS_FOTO, MAX_BASE64, MAX_CONTEXTO, MAX_PERGUNTA, normalizarBoletim, promptBoletim, textoDaResposta, TIPOS_ARQUIVO, type Turno} from './nucleo.ts';
+import {acoesQuebradas, conversa, erroGemini, esquemaBoletim, esquemaChat, fontesDaResposta, type Grupo, instrucaoAssistente, instrucaoFoto, instrucaoGuia, instrucaoTecnica, lerChat, lerDiagnostico, MAX_FOTOS, TIPOS_FOTO, MAX_BASE64, MAX_CONTEXTO, MAX_PERGUNTA, normalizarBoletim, promptBoletim, textoDaResposta, TIPOS_ARQUIVO, type Turno} from './nucleo.ts';
 
 const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-ia-teste', 'Access-Control-Allow-Methods': 'POST, OPTIONS'};
 const resposta = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), {status, headers: {...cors, 'Content-Type': 'application/json'}});
@@ -64,6 +64,8 @@ const hojeBR = () => new Date().toLocaleDateString('pt-BR', {timeZone: 'America/
 const hojeIso = () => new Date().toLocaleDateString('en-CA', {timeZone: 'America/Sao_Paulo'});
 /** Município da sede (o app descobre pelo ponto da sede, no aparelho, e manda o nome): para o ZARC. */
 const municipioDe = (contexto: string) => { try { const m = JSON.parse(contexto)?.municipio; return m && typeof m.nome === 'string' ? {nome: m.nome, uf: String(m.uf || '')} : undefined; } catch { return undefined; } };
+/** Nomes dos itens do estoque (para conferir o registro no Agrofit pelo nome comercial). */
+const estoqueDe = (contexto: string): string[] => { try { const e = JSON.parse(contexto)?.estoque; return Array.isArray(e) ? e.map(x => typeof x === 'string' ? x : x?.item).filter(x => typeof x === 'string').map(x => x.slice(0, 80)).slice(0, 150) : []; } catch { return []; } };
 /** Fontes: as bases oficiais consultadas entram primeiro. */
 const fontesCom = (o: Oficial[], f: {titulo: string, url: string, oficial?: boolean}[] = []) =>
   [...o.map(x => ({titulo: x.url === URL_ZARC ? 'ZARC/MAPA' : x.url === URL_AGROFIT ? 'Agrofit/MAPA' : x.fonte, url: x.url, oficial: true})), ...f].slice(0, 7);
@@ -90,10 +92,12 @@ async function perguntar(b: Record<string, unknown>, outroModelo = '', adm?: Sup
   }
   const lido = lerChat(r.texto, hojeIso());
   if (lido.tecnica) { // dúvida agronômica: o agrônomo pesquisa (com as bases oficiais do MAPA, se a pergunta pedir) e responde com as fontes
-    const oficiais = adm && lido.consulta ? await buscarOficiais(adm, lido.consulta, municipioDe(contexto)) : [];
+    const oficiais = adm && lido.consulta ? await buscarOficiais(adm, lido.consulta, municipioDe(contexto), estoqueDe(contexto)) : [];
     const cont = oficiais.length ? conversa(b.historico as Turno[], pergunta, contexto2 + textoOficiais(oficiais)) : contents;
-    const t = await comBusca(instrucaoTecnica(hojeBR()), cont, modTec);
-    return {...t, entrada: r.entrada + t.entrada, saida: r.saida + t.saida, resposta: t.texto, acoes: [], modo: 'tecnica', oficiais, fontes: fontesCom(oficiais, t.fontes), consulta: lido.consulta};
+    const t = lido.guia // guia completo da cultura: resposta longa, com seções
+      ? await chamarGemini({systemInstruction: {parts: [{text: instrucaoGuia(hojeBR())}]}, contents: cont, tools: [{google_search: {}}], generationConfig: {temperature: 0.2, maxOutputTokens: 6144}}, modTec, 125000)
+      : await comBusca(instrucaoTecnica(hojeBR()), cont, modTec);
+    return {...t, entrada: r.entrada + t.entrada, saida: r.saida + t.saida, resposta: t.texto, acoes: [], modo: 'tecnica', guia: !!lido.guia, oficiais, fontes: fontesCom(oficiais, t.fontes), consulta: lido.consulta};
   }
   return {...r, ...lido, fontes: [], modo: '', oficiais: [] as Oficial[]};
 }
@@ -121,7 +125,7 @@ async function diagnosticar(b: Record<string, unknown>, outroModelo = '', adm?: 
   }
   const lido = lerDiagnostico(r.texto), d = lido.diagnostico;
   // O que está registrado no MAPA para esse alvo na cultura (Agrofit): vem junto, embaixo do diagnóstico
-  const oficiais = adm && d && ['Praga', 'Doença', 'Planta daninha'].includes(d.tipo) && d.cultura ? await buscarOficiais(adm, {agrofitCultura: d.cultura, agrofitAlvo: d.alvo}) : [];
+  const oficiais = adm && d && ['Praga', 'Doença', 'Planta daninha'].includes(d.tipo) && d.cultura ? await buscarOficiais(adm, {agrofitCultura: d.cultura, agrofitAlvo: d.alvo}, undefined, estoqueDe(contexto)) : [];
   return {...r, ...lido, oficiais, fontes: fontesCom(oficiais, r.fontes)};
 }
 
@@ -151,7 +155,7 @@ Deno.serve(async req => {
     }
     if (modoTeste && b.acao === 'perguntar') {
       const r = await perguntar(b, /^gemini-[\w.-]+$/.test(String(b.modelo || '')) ? String(b.modelo) : '', admin());
-      return resposta(200, {ok: true, teste: true, modelo: r.modelo, entrada: r.entrada, saida: r.saida, resposta: r.resposta, acoes: r.acoes, fontes: r.fontes, modo: r.modo, oficiais: r.oficiais, consulta: (r as {consulta?: unknown}).consulta, busca: r.busca, bruto: r.texto.slice(0, 1500)});
+      return resposta(200, {ok: true, teste: true, modelo: r.modelo, entrada: r.entrada, saida: r.saida, resposta: r.resposta, acoes: r.acoes, fontes: r.fontes, modo: r.modo, guia: (r as {guia?: boolean}).guia || false, oficiais: r.oficiais, consulta: (r as {consulta?: unknown}).consulta, busca: r.busca, bruto: r.texto.slice(0, 1500)});
     }
     if (modoTeste && b.acao === 'foto') {
       // No teste, as fotos podem vir por endereço (repositório do MercaPlant ou Wikimedia Commons)
@@ -198,7 +202,7 @@ Deno.serve(async req => {
       if (Number(usados) < 0) return erro(429, `Você chegou ao limite de ${limite} usos da IA hoje. Amanhã libera de novo.`);
       const r = await perguntar(b, '', adm);
       await adm.rpc('ia_tokens', {p_user: quem.user.id, p_entrada: r.entrada, p_saida: r.saida}).then(() => {}, () => {});
-      return resposta(200, {ok: true, modelo: r.modelo, resposta: r.resposta, acoes: r.acoes, fontes: r.fontes, modo: r.modo, oficiais: r.oficiais, usados: Number(usados), limite});
+      return resposta(200, {ok: true, modelo: r.modelo, resposta: r.resposta, acoes: r.acoes, fontes: r.fontes, modo: r.modo, guia: (r as {guia?: boolean}).guia || false, oficiais: r.oficiais, usados: Number(usados), limite});
     }
     if (b.acao === 'foto') {
       const adm = createClient(Deno.env.get('SUPABASE_URL')!, chaveSecreta(), {auth: {persistSession: false, autoRefreshToken: false}});

@@ -1,5 +1,6 @@
 // MercaPlant — importa as bases oficiais do MAPA (Portal de Dados Abertos, sem chave) para o Edy:
-//   agrofit  produtos formulados registrados (~400 MB): cultura × alvo × ingrediente ativo × classe × modo de ação
+//   agrofit  produtos formulados registrados (~400 MB): cultura × alvo × ingrediente ativo × classe × modo de ação (+ os registros)
+//            e, à parte (agrofit_marca), cada produto: nome comercial, empresa, formulação e classes — nunca dose
 //   zarc     tábua de risco da safra atual (~260 MB): janelas de plantio dos municípios das UFs em ZARC_UFS (padrão RS)
 // Os arquivos são grandes: cada chamada lê um pedaço (Range de 6 MB, aos poucos) e guarda; o pg_cron chama a cada minuto.
 // Nova versão a cada 7 dias (Agrofit) ou 15 dias (ZARC); a versão antiga só sai quando a nova termina.
@@ -48,19 +49,30 @@ async function pedaco(adm: SupabaseClient, fonte: string, st: Record<string, unk
   const versao = String(st.versao);
   let guardadas = 0;
   const ufs = new Set((Deno.env.get('ZARC_UFS') || 'RS').split(',').map(x => x.trim().toUpperCase()).filter(Boolean));
-  const soma = new Map<string, Record<string, unknown>>(), lista: Record<string, unknown>[] = [];
+  const soma = new Map<string, Record<string, unknown>>(), lista: Record<string, unknown>[] = [], marcas = new Map<string, Record<string, unknown>>();
   for await (const l of linhasDoFluxo(r.body!, de, ini === 0, fim, fim >= total)) {
     if (!col) { cab = l; col = colunas(cab); continue; } // cabeçalho (primeiro pedaço)
     if (fonte === 'agrofit') {
-      const a = linhaAgrofit(campos(l), col); if (!a) continue;
+      const r = linhaAgrofit(campos(l), col); if (!r) continue;
+      const {produto, registro, ...a} = r;
       const k = [a.cultura, a.alvo_comum, a.alvo_cientifico, a.ingrediente, a.classe, a.modo_acao].join('|');
-      const x = soma.get(k); if (x) { (x.produtos as number)++; x.organico = x.organico || a.organico; } else soma.set(k, {...a, produtos: 1, k});
+      const x = soma.get(k);
+      if (x) { (x.produtos as number)++; x.organico = x.organico || a.organico; if (registro) (x.registros as Set<string>).add(registro); }
+      else soma.set(k, {...a, produtos: 1, registros: new Set(registro ? [registro] : []), k});
+      if (produto.registro && !marcas.has(produto.registro)) marcas.set(produto.registro, produto);
     } else {
       const z = linhaZarc(campos(l), col, ufs); if (!z) continue;
       lista.push({...z, versao, k: [z.safra, z.geocodigo, z.cultura, z.ciclo, z.solo, z.manejo, z.clima].join('|')});
     }
   }
-  const linhas = fonte === 'agrofit' ? [...soma.values()] : lista;
+  const linhas: Record<string, unknown>[] = fonte === 'agrofit' ? [...soma.values()].map(x => ({...x, registros: [...(x.registros as Set<string>)]})) : lista;
+  if (marcas.size) { // produtos comerciais (nome, empresa, registro, classes): sem dose
+    const lote = [...marcas.values()].map(m => ({...m, versao}));
+    for (let i = 0; i < lote.length; i += 1500) {
+      const {error} = await adm.from('agrofit_marca').upsert(lote.slice(i, i + 1500), {onConflict: 'versao,registro', ignoreDuplicates: true});
+      if (error) throw new Error(`agrofit_marca: ${error.message}`);
+    }
+  }
   for (let i = 0; i < linhas.length; i += 1500) {
     const lote = await Promise.all(linhas.slice(i, i + 1500).map(async x => { const {k, ...resto} = x; return {...resto, versao, chave: await sha(String(k))}; }));
     const {error} = fonte === 'agrofit' ? await adm.rpc('agrofit_somar', {p_linhas: lote})
@@ -72,8 +84,10 @@ async function pedaco(adm: SupabaseClient, fonte: string, st: Record<string, unk
   await adm.from('dados_oficiais').update({proximo: fim, linhas: Number(st.linhas || 0) + guardadas, colunas: cab, atualizado: new Date().toISOString(), erro: null,
     ...(terminou ? {atual: versao, concluido: new Date().toISOString()} : {})}).eq('fonte', fonte);
   if (terminou) { // a versão nova está completa: tira a antiga
-    const {error} = await adm.from(fonte).delete().neq('versao', versao);
-    if (error) console.warn('limpar', fonte, error.message);
+    for (const t of fonte === 'agrofit' ? ['agrofit', 'agrofit_marca'] : [fonte]) {
+      const {error} = await adm.from(t).delete().neq('versao', versao);
+      if (error) console.warn('limpar', t, error.message);
+    }
   }
   return {fonte, de: ini, ate: fim, total, guardadas, terminou};
 }

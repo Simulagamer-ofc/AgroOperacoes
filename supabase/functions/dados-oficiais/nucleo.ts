@@ -23,20 +23,27 @@ export function campos(linha: string, sep = ';'): string[] {
 
 /** Ingrediente ativo sem a concentração do produto ("(20 g/L)"): a IA não fala de dose. Mistura em ordem fixa. */
 export function ingredienteLimpo(s: string): string {
-  return String(s || '').split(/\s\+\s/).map(p => p.replace(/\(\s*[\d.,]+\s*(?:g|mg|kg|ml|mL|L|l|%|UFC|ufc|UI)\b[^)]*\)/g, '').replace(/\s{2,}/g, ' ').trim())
+  // qualquer "(número …)" é quantidade: "(20 g/L)", "(840 grama)", "(1,0 x 10^9 UFC/g)"
+  return String(s || '').split(/\s\+\s/).map(p => p.replace(/\(\s*\d[^)]*\)/g, '').replace(/\s{2,}/g, ' ').trim())
     .filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt')).join(' + ');
 }
 
-export type Agrofit = {cultura: string, alvo_comum: string, alvo_cientifico: string, ingrediente: string, classe: string, modo_acao: string, organico: boolean, cultura_n: string, alvo_n: string};
-/** Linha do CSV do Agrofit → registro (só registros ativos). */
+export type Produto = {registro: string, marcas: string, marcas_n: string[], titular: string, formulacao: string, ingrediente: string, classe: string, tox: string, amb: string, organico: boolean};
+export type Agrofit = {cultura: string, alvo_comum: string, alvo_cientifico: string, ingrediente: string, classe: string, modo_acao: string, organico: boolean, cultura_n: string, alvo_n: string,
+  registro: string, produto: Produto};
+/** Linha do CSV do Agrofit → registro (só registros ativos). O produto comercial vai à parte (tabela agrofit_marca), sem concentração/dose. */
 export function linhaAgrofit(c: string[], col: Record<string, number>): Agrofit | null {
   const v = (k: string) => (col[k] >= 0 ? c[col[k]] ?? '' : '').trim();
   if (col.SITUACAO >= 0 && !/^true$/i.test(v('SITUACAO'))) return null;
   const cultura = v('CULTURA'), ingrediente = ingredienteLimpo(v('INGREDIENTE_ATIVO'));
   if (!cultura || !ingrediente) return null;
   const alvo_comum = v('PRAGA_NOME_COMUM').slice(0, 200), alvo_cientifico = v('PRAGA_NOME_CIENTIFICO').slice(0, 200);
-  return {cultura: cultura.slice(0, 120), alvo_comum, alvo_cientifico, ingrediente: ingrediente.slice(0, 400), classe: v('CLASSE').slice(0, 120), modo_acao: v('MODO_DE_ACAO').slice(0, 120),
-    organico: /org[aâ]n/i.test(v('ORGANICOS')) || /^(sim|true)$/i.test(v('ORGANICOS')), cultura_n: normalizar(cultura), alvo_n: normalizar(`${alvo_comum} ${alvo_cientifico}`)};
+  const organico = /org[aâ]n/i.test(v('ORGANICOS')) || /^(sim|true)$/i.test(v('ORGANICOS')), classe = v('CLASSE').slice(0, 120), registro = v('NR_REGISTRO').slice(0, 20);
+  const marcas = [...new Set(v('MARCA_COMERCIAL').split(';').map(m => m.trim()).filter(Boolean))].slice(0, 6);
+  return {cultura: cultura.slice(0, 120), alvo_comum, alvo_cientifico, ingrediente: ingrediente.slice(0, 400), classe, modo_acao: v('MODO_DE_ACAO').slice(0, 120),
+    organico, cultura_n: normalizar(cultura), alvo_n: normalizar(`${alvo_comum} ${alvo_cientifico}`), registro,
+    produto: {registro, marcas: marcas.join(' / ').slice(0, 200), marcas_n: marcas.map(normalizar).filter(Boolean), titular: v('TITULAR_DE_REGISTRO').slice(0, 120), formulacao: v('FORMULACAO').slice(0, 80),
+      ingrediente: ingrediente.slice(0, 400), classe, tox: v('CLASSE_TOXICOLOGICA').replace(/\s{2,}/g, ' ').slice(0, 80), amb: v('CLASSE_AMBIENTAL').replace(/\s{2,}/g, ' ').slice(0, 80), organico}};
 }
 
 export type Zarc = {safra: string, geocodigo: number, uf: string, municipio: string, municipio_n: string, cultura: string, cultura_n: string,

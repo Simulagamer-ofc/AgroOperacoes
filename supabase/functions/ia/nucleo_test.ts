@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const assertEquals = (a: unknown, b: unknown) => assert.deepEqual(a, b);
-import {acoesQuebradas, erroGemini, instrucaoFoto, lerDiagnostico, esquemaBoletim, esquemaChat, fontesDaResposta, instrucaoAssistente, instrucaoTecnica, lerChat, normalizarAcoes, normalizarBoletim, textoDaResposta} from './nucleo.ts';
+import {acoesQuebradas, erroGemini, instrucaoFoto, lerDiagnostico, esquemaBoletim, esquemaChat, fontesDaResposta, instrucaoAssistente, instrucaoGuia, instrucaoTecnica, lerChat, normalizarAcoes, normalizarBoletim, textoDaResposta} from './nucleo.ts';
 
 const G = [{id: 'cultivada', rot: 'Outra espécie cultivada'}, {id: 'silvestre', rot: 'Silvestre'}, {id: 'nt', rot: 'Nociva tolerada'}];
 
@@ -107,4 +107,16 @@ Deno.test('bases oficiais: o chat diz o que consultar; a foto diz a cultura', ()
   const c = lerChat('{"resposta":"Vou pesquisar nas fontes técnicas.","tecnica":true,"acoes":[],"agrofitCultura":"Soja","agrofitAlvo":"Buva","zarcCultura":null}', '2026-11-28');
   assertEquals(c.consulta, {agrofitCultura: 'Soja', agrofitAlvo: 'Buva'});
   assertEquals(lerDiagnostico('x\nALVO: Buva | TIPO: Planta daninha | CONFIANCA: alta | CULTURA: Soja').diagnostico, {alvo: 'Buva', tipo: 'Planta daninha', confianca: 'alta', cultura: 'Soja'});
+});
+
+Deno.test('guia completo da cultura: o chat marca e o agrônomo responde com as seções, sem receita', () => {
+  assertEquals(lerChat(JSON.stringify({resposta: 'Vou pesquisar.', acoes: [], tecnica: true, guia: true, zarcCultura: 'Ervilhaca'}), '2026-11-28'),
+    {resposta: 'Vou pesquisar.', acoes: [], tecnica: true, guia: true, consulta: {zarcCultura: 'Ervilhaca'}});
+  assertEquals(lerChat(JSON.stringify({resposta: 'Ok', acoes: [], guia: false}), '2026-11-28'), {resposta: 'Ok', acoes: []});
+  const g = instrucaoGuia('sábado, 28/11/2026');
+  for (const s of ['## Planejamento', '## Preparo e correção do solo', '## Adubação', '## Cultivares e sementes', '## Semeadura', '## Manejo durante o ciclo', '## Colheita e pós-colheita', '## Riscos e cuidados', 'Calendário resumido'])
+    assert.ok(g.includes(s), s);
+  assert.match(g, /NÃO dê dose nem monte receita/);
+  assert.ok((esquemaChat().properties as Record<string, unknown>).guia);
+  assert.match(instrucaoTecnica('x'), /aconselhe de verdade/);
 });
