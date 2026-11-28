@@ -10,9 +10,13 @@ Deno.test('Agrofit: linha real do CSV vira registro sem marca e sem concentraç�
   assertEquals(campos(l).length, 15);
   assertEquals(r.ingrediente, 'Bacillus licheniformis isolado SC-INF 01 (Biológico) + Bacillus velezensis isolado SC-INF 03 (Biológico)');
   assertEquals([r.cultura, r.alvo_comum, r.classe, r.modo_acao, r.alvo_n], ['Todas as culturas', 'Mofo branco', 'Fungicida microbiológico', 'seletivo', 'mofo branco sclerotinia sclerotiorum']);
-  assert.ok(!JSON.stringify(r).includes('Endemic') && !JSON.stringify(r).includes('g/L'));
+  const {produto, registro, ...agregado} = r; // o agregado (por ingrediente) fica sem marca; o produto vai à parte, sem dose
+  assert.ok(!JSON.stringify(agregado).includes('Endemic') && !JSON.stringify(r).includes('g/L'));
+  assertEquals([registro, produto.marcas, produto.marcas_n, produto.titular, produto.tox, produto.amb], ['35226', 'Endemic / Protenac', ['endemic', 'protenac'], 'Inflora Biociência Ltda', 'Categoria 5', 'Produto Pouco Perigoso']);
   assertEquals(linhaAgrofit(campos(l.replace(/TRUE$/, 'FALSE')), col), null); // registro cancelado
   assertEquals(ingredienteLimpo('azoxistrobina (200 g/L) + ciproconazol (80 g/L)'), 'azoxistrobina + ciproconazol');
+  assertEquals(ingredienteLimpo('Steinernema carpocapsae (Nematóides entomopatogênicos) (840 grama)'), 'Steinernema carpocapsae (Nematóides entomopatogênicos)');
+  assertEquals(ingredienteLimpo('Bacillus thuringiensis (1,0 x 10^9 UFC/g)'), 'Bacillus thuringiensis');
   assertEquals(normalizar('Ferrugem-asiática'), 'ferrugem asiatica');
 });
 

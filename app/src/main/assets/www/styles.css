@@ -2617,3 +2617,9 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .edy-hist-abrir{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:10px 12px;font:inherit;cursor:pointer;display:grid;gap:2px}
 .edy-hist-abrir b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edy-hist-abrir small{color:var(--muted)}
 .edy-hist-apagar{width:46px;border:1px solid var(--line);background:var(--panel);border-radius:14px;font-size:1.05rem;cursor:pointer}
+/* Edy: guia de cultivo em seções; estoque conferido no Agrofit */
+.edy-sec{border:1px solid var(--line);border-radius:14px;margin:8px 0;padding:0 12px;background:var(--panel)}
+.edy-sec>summary{cursor:pointer;padding:11px 0;font-weight:700;color:var(--text);list-style-position:inside}
+.edy-sec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
+.edy-tit{margin:12px 0 4px;font-size:1rem;color:var(--text)}
+.edy-oficial.estoque{border-left-color:#d97706}

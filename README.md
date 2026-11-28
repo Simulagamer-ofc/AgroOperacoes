@@ -4,6 +4,12 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta1` — **Edy mais técnico, guia de cultivo e produtos registrados (modo seguro).**
+- **Guia de cultivo:** pergunte "como cultivar ervilhaca, do preparo do solo à colheita" e o Edy monta o guia completo em seções que abrem e fecham (planejamento, preparo e correção do solo, adubação, cultivares, semeadura, manejo, colheita, riscos e calendário), com fontes e usando a análise de solo da fazenda.
+- **Respostas mais técnicas:** recomendação clara (o que, quando e como) com os números e a fonte de cada um.
+- **Produtos registrados no MAPA (modo seguro):** embaixo da resposta, a lista dos produtos comerciais com registro para a cultura e o alvo (nome, empresa, ingrediente, classes toxicológica e ambiental, nº de registro), em ordem alfabética, **sem dose e sem "o melhor"**. O Edy não escolhe produto: escolha e dose são do receituário agronômico (Lei 14.785/2023).
+- **Seu estoque conferido:** ✔ o produto do estoque tem registro para aquele alvo nessa cultura / ⚠ não tem.
+
 `1.2.28-beta2` — **Conversa do Edy mais fácil de ler e guardada no aparelho.**
 - **Resposta em largura total**, sem balão, com um cabeçalho pequeno (Edy · pesquisou em 3 fontes oficiais / diagnóstico pela foto). O cartão "Bom dia" aparece só com a conversa vazia; com conversa, ficam os botões **Conversas** e **Nova conversa**.
 - **Perguntas seguintes:** depois da resposta, 2 ou 3 sugestões pelo que o Edy acabou de responder (diagnóstico da foto, Agrofit ou ZARC).

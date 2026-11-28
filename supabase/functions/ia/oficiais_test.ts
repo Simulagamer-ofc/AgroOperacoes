@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as nucleoDados from '../dados-oficiais/nucleo.ts';
-import {janelas, modosDeAcao, normalizar, padraoBusca, resumirAgrofit, resumirZarc, textoOficiais} from './oficiais.ts';
+import {candidatosMarca, conferirEstoque, linhaProduto, janelas, modosDeAcao, normalizar, padraoBusca, type Produto, resumirAgrofit, resumirProdutos, resumirZarc, textoOficiais} from './oficiais.ts';
 const assertEquals = (a: unknown, b: unknown) => assert.deepEqual(a, b);
 
 Deno.test('as cópias batem com dados-oficiais/nucleo.ts', () => {
@@ -56,4 +56,28 @@ Deno.test('ZARC: janelas por ciclo juntando solos iguais, sequeiro primeiro', ()
   assertEquals(r.fonte, 'ZARC/MAPA (Portaria 300 de 01-07-2026)');
   assertEquals(r.linhas.slice(0, 2), ['Soja · grupo II — AD3, AD4: 01/10–31/12 (risco 20%)', 'Soja · grupo II — AD1: 11/10–20/12 (risco 20%), 21/12–31/12 (risco 30%)']);
   assert.ok(textoOficiais([r]).includes('DADOS OFICIAIS') && textoOficiais([]) === '');
+});
+
+const prod = (registro: string, marcas: string, ingrediente: string): Produto => ({registro, marcas, marcas_n: marcas.split(' / ').map(normalizar), titular: 'Empresa ' + registro, formulacao: 'SL',
+  ingrediente, classe: 'Herbicida', tox: 'Categoria 4', amb: 'Classe III', organico: false});
+Deno.test('produtos registrados: ordem alfabética, sem dose, e a IA não recebe os nomes comerciais', () => {
+  const o = resumirProdutos([prod('2', 'Zeta Max', 'glifosato'), prod('1', 'Alfa 480 / Alfa BR', '2,4-D'), prod('1', 'Alfa 480 / Alfa BR', '2,4-D')], 'Soja', 'Buva')!;
+  assertEquals(o.linhas[0], '2 produtos comerciais com registro ativo para buva na soja, em ordem alfabética. Registrado não quer dizer recomendado.');
+  assertEquals(o.linhas[1], 'Alfa 480 / Alfa BR — Empresa 1 · 2,4-D · Herbicida · tox. 4 · reg. 1');
+  // como vem no Agrofit
+  assertEquals(linhaProduto({registro: '1215', marcas: '2,4-D 806 RN', marcas_n: [], titular: 'Rainbow Defensivos Agrícolas Ltda.- Porto Alegre /RS', formulacao: 'SL', ingrediente: '2,4-D-dimetilamina (ácido ariloxialcanóico)',
+    classe: 'Herbicida', tox: 'Categoria 4 Produto Pouco Tóxico', amb: 'Produto Perigoso ao Meio Ambiente', organico: false}),
+    '2,4-D 806 RN — Rainbow Defensivos Agrícolas Ltda. · 2,4-D-dimetilamina · Herbicida · tox. 4 (pouco tóxico) · amb.: perigoso · reg. 1215');
+  assert.match(o.linhas.at(-1)!, /receituário agronômico/);
+  assert.doesNotMatch(o.linhas.join(' '), /\d+\s*(L|mL|g|kg)\/ha/);
+  assert.doesNotMatch(textoOficiais([o]), /Alfa|Zeta/);
+  assertEquals(resumirProdutos([], 'Soja', 'Buva'), null);
+});
+Deno.test('estoque conferido pelo nome comercial: tem / não tem registro para o alvo', () => {
+  const achados = [prod('1', 'Alfa 480 / Alfa BR', '2,4-D'), prod('9', 'Beta Plus', 'paraquate')];
+  const o = conferirEstoque(['Alfa 480 20 L', 'Beta Plus', 'Ureia', ''], achados, new Set(['1']), 'Soja', 'buva')!;
+  assertEquals(o.linhas.slice(0, 2), ['✔ Alfa 480 20 L (2,4-D): tem registro para buva na soja.', '⚠ Beta Plus (paraquate): NÃO tem registro para buva na soja.']);
+  assertEquals(conferirEstoque(['Beta Plus'], achados, new Set(), 'Soja', 'Buva')!.titulo, 'Seu estoque × buva na soja');
+  assertEquals(conferirEstoque(['Ureia'], achados, new Set(['1']), 'Soja', 'buva'), null);
+  assertEquals(candidatosMarca(['Alfa 480 20 L']), ['alfa', 'alfa 480', 'alfa 480 20', 'alfa 480 20 l']);
 });

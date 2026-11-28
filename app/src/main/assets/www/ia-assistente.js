@@ -158,20 +158,28 @@ function iaSeguintes(m) {
 const iaTextoPuro = t => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2').replace(/^\s*[-*•]\s+/gm, '• ');
 function iaCabecalho(m) {
   const fo = (m.fontes || []).filter(f => f.oficial).length, n = (m.fontes || []).length;
-  const sub = m.diagnostico ? 'diagnóstico pela foto' : fo ? `pesquisou em ${fo} ${fo === 1 ? 'fonte oficial' : 'fontes oficiais'}` : n ? `pesquisou em ${n} ${n === 1 ? 'fonte' : 'fontes'}` : (m.acoes || []).length ? 'preparou para você conferir' : '';
+  const sub = m.guia ? 'guia de cultivo' : m.diagnostico ? 'diagnóstico pela foto' : fo ? `pesquisou em ${fo} ${fo === 1 ? 'fonte oficial' : 'fontes oficiais'}` : n ? `pesquisou em ${n} ${n === 1 ? 'fonte' : 'fontes'}` : (m.acoes || []).length ? 'preparou para você conferir' : '';
   return `<div class="edy-cab"><span class="edy-mini" aria-hidden="true" style="${typeof edyGloboFoto === 'function' ? edyGloboFoto(24) : ''}"></span><b>Edy</b>${sub ? `<small>· ${sub}</small>` : ''}</div>`;
 }
 const IA_SUG_FOTO = '📷 Foto da lavoura';
 // Um só Edy: ele mesmo decide se responde com os dados da fazenda ou pesquisa nas fontes técnicas
 const IA_SUGESTOES = [IA_SUG_FOTO, 'O que tenho para hoje?', 'Posso pulverizar amanhã?', 'Como foi a safra por talhão?', 'Nível de ação do percevejo na soja', 'Quanto choveu no mês?'];
 const IA_SUG_TEMPO = ['Posso pulverizar amanhã? Qual o melhor horário?', 'Qual o melhor dia desta semana para plantar?', 'Dá para colher nos próximos dias ou vem chuva?', 'O solo aguenta entrar com máquina pesada amanhã?', 'Resumo do tempo da semana para a fazenda'];
-/** Texto da IA → HTML seguro (negrito e listas). */
+/** Guia de cultivo: cada "## Título" vira uma seção que abre e fecha (a primeira aberta). */
+function iaFormatarGuia(t) {
+  const partes = String(t || '').split(/^#{2,3}\s+(.+)$/m); // [intro, título, corpo, título, corpo…]
+  if (partes.length < 3) return iaFormatar(t);
+  let html = partes[0].trim() ? iaFormatar(partes[0]) : '';
+  for (let k = 1; k < partes.length; k += 2) html += `<details class="edy-sec"${k === 1 ? ' open' : ''}><summary>${esc(partes[k].replace(/\*\*/g, '').trim())}</summary>${iaFormatar(partes[k + 1])}</details>`;
+  return html;
+}
+/** Texto da IA → HTML seguro (negrito, listas e títulos). */
 function iaFormatar(t) {
   const linhas = esc(String(t || '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>').split('\n');
   let html = '', lista = false;
   linhas.forEach(l => { const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
     if (m) { if (!lista) { html += '<ul>'; lista = true; } html += `<li>${m[1]}</li>`; }
-    else { if (lista) { html += '</ul>'; lista = false; } if (l.trim()) html += `<p>${l}</p>`; } });
+    else { if (lista) { html += '</ul>'; lista = false; } const h = l.match(/^#{1,4}\s+(.+)/); if (h) html += `<h4 class="edy-tit">${h[1].replace(/<\/?b>/g, '')}</h4>`; else if (l.trim()) html += `<p>${l}</p>`; } });
   return html + (lista ? '</ul>' : '');
 }
 const iaLink = u => /^https:\/\//.test(String(u || '')) ? String(u) : '';
@@ -182,10 +190,10 @@ function iaBolhas() {
     const acoes = (m.acoes || []).map((a, k) => typeof edyCartaoAcao === 'function' ? edyCartaoAcao(a, `${i}|${k}`, (m.abertas || []).includes(k) ? 'aberto' : '') : '').join('');
     const fontes = (m.fontes || []).filter(f => iaLink(f.url)), d = m.diagnostico;
     const diag = d ? `<div class="edy-diag conf-${esc(d.confianca)}"><span>🔍 ${esc(d.tipo)}</span><b>${esc(d.alvo)}</b><small>confiança ${esc({alta: 'alta', media: 'média', baixa: 'baixa'}[d.confianca] || d.confianca)}</small></div>` : '';
-    const ofi = (m.oficiais || []).map(o => `<details class="edy-oficial"><summary>📋 ${esc(o.titulo)}</summary><ul>${(o.linhas || []).map(l => `<li>${esc(l)}</li>`).join('')}</ul><small>Fonte: ${iaLink(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.fonte)}</a>` : esc(o.fonte)}</small></details>`).join('');
+    const ofi = [...(m.oficiais || [])].sort((a, b) => Number(/^Seu estoque/.test(b.titulo || '')) - Number(/^Seu estoque/.test(a.titulo || ''))).map(o => { const est = /^Seu estoque/.test(o.titulo || ''); return `<details class="edy-oficial${est ? ' estoque' : ''}"${est ? ' open' : ''}><summary>${est ? '📦' : /^Produtos registrados/.test(o.titulo || '') ? '🏷️' : '📋'} ${esc(o.titulo)}</summary><ul>${(o.linhas || []).map(l => `<li>${esc(l)}</li>`).join('')}</ul><small>Fonte: ${iaLink(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.fonte)}</a>` : esc(o.fonte)}</small></details>`; }).join('');
     const ultima = i === iaConversa.length - 1, seg = ultima ? iaSeguintes(m) : [];
     const rodape = m.erro ? '' : `<div class="edy-resp-acoes"><button type="button" data-act="ia-copiar" data-id="${i}" aria-label="Copiar a resposta">⧉ Copiar</button></div>${seg.length ? `<div class="edy-seguintes">${seg.map(q => `<button type="button" class="chip" data-act="ia-sug" data-id="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`;
-    return `<div class="ia-msg ia${m.erro ? ' erro' : ''}">${m.erro ? '' : iaCabecalho(m)}${diag}${iaFormatar(m.texto)}${ofi}${acoes ? `<div class="edy-acoes">${acoes}</div>` : ''}${fontes.length ? `<div class="ia-fontes"><span>Fontes:</span>${fontes.map(f => `<a class="${f.oficial ? 'oficial' : ''}" href="${esc(iaLink(f.url))}" target="_blank" rel="noopener noreferrer" title="${f.oficial ? 'Fonte técnica/oficial' : 'Outra fonte: confira'}">${f.oficial ? '✔ ' : ''}${esc(f.titulo)}</a>`).join('')}</div>` : ''}${rodape}</div>`;
+    return `<div class="ia-msg ia${m.erro ? ' erro' : ''}">${m.erro ? '' : iaCabecalho(m)}${diag}${m.guia ? iaFormatarGuia(m.texto) : iaFormatar(m.texto)}${ofi}${acoes ? `<div class="edy-acoes">${acoes}</div>` : ''}${fontes.length ? `<div class="ia-fontes"><span>Fontes:</span>${fontes.map(f => `<a class="${f.oficial ? 'oficial' : ''}" href="${esc(iaLink(f.url))}" target="_blank" rel="noopener noreferrer" title="${f.oficial ? 'Fonte técnica/oficial' : 'Outra fonte: confira'}">${f.oficial ? '✔ ' : ''}${esc(f.titulo)}</a>`).join('')}</div>` : ''}${rodape}</div>`;
   }).join('');
 }
 /* Microfone do Edy */
@@ -276,7 +284,7 @@ async function iaPerguntar(texto) {
   if (msgs) { msgs.innerHTML = iaBolhas() + `<div class="ia-msg ia pensando"><span class="ia-roda" aria-hidden="true"></span> Edy está pensando…</div>`; msgs.scrollTop = msgs.scrollHeight; }
   try {
     const r = await nvHttp('/functions/v1/ia', {method: 'POST', body: {farm_id: nv.fazenda.id, acao: 'perguntar', pergunta: q, historico, contexto: JSON.stringify(iaContexto())}});
-    iaConversa.push({de: 'ia', texto: r.resposta || 'Sem resposta.', ...(Array.isArray(r.oficiais) && r.oficiais.length ? {oficiais: r.oficiais.slice(0, 3)} : {}), ...(Array.isArray(r.acoes) && r.acoes.length ? {acoes: r.acoes.slice(0, 6)} : {}), ...(Array.isArray(r.fontes) && r.fontes.length ? {fontes: r.fontes.slice(0, 6)} : {})});
+    iaConversa.push({de: 'ia', texto: r.resposta || 'Sem resposta.', ...(r.guia ? {guia: true} : {}), ...(Array.isArray(r.oficiais) && r.oficiais.length ? {oficiais: r.oficiais.slice(0, 3)} : {}), ...(Array.isArray(r.acoes) && r.acoes.length ? {acoes: r.acoes.slice(0, 6)} : {}), ...(Array.isArray(r.fontes) && r.fontes.length ? {fontes: r.fontes.slice(0, 6)} : {})});
   } catch (e) {
     iaConversa.push({de: 'ia', texto: `⚠️ ${e?.message || 'Não foi possível falar com o Edy agora.'}`, erro: true});
   }
@@ -320,7 +328,8 @@ function iaContextoFoto() {
   const c = iaContexto(), s = db.settings || {};
   return {hoje: c.hoje, ...(c.municipio ? {municipio: c.municipio} : {}), regiao: c.municipio ? `${c.municipio.nome}/${c.municipio.uf}` : 'Rio Grande do Sul',
     talhoes: c.talhoes.map(({nome, cultura, cultivar, safra, plantio, estadio, diasAposPlantio}) => ({nome, cultura, cultivar, safra, plantio, estadio, diasAposPlantio})),
-    monitoramentos: c.pragas, aplicacoes: c.aplicacoes, chuva: c.chuvas?.somas, tempo: (c.tempo?.dias || []).slice(0, 5)};
+    monitoramentos: c.pragas, aplicacoes: c.aplicacoes, chuva: c.chuvas?.somas, tempo: (c.tempo?.dias || []).slice(0, 5),
+    estoque: (c.estoque || []).map(e => e.item).filter(Boolean)}; // só os nomes: o Edy confere se o produto do estoque tem registro para o alvo
 }
 async function iaDiagnosticar(texto) {
   if (iaOcupado || !iaFotos.length) return;

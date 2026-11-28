@@ -79,7 +79,7 @@ function appConversa() {
     localStorage: {setItem: (k, v) => { guardado[k] = v; }}, safeStorage: {get: k => guardado[k] ?? null, set: (k, v) => { guardado[k] = v; }},
     nv: {fazenda: {id: 'faz-1'}}, window: {}, today: () => '2026-11-27', esc: x => String(x)});
   vm.runInContext(fs.readFileSync(path.join(www, 'ia-assistente.js'), 'utf8') + `
-    this.f = {iaSeguintes, iaTextoPuro, iaHistLer, iaGuardar, por: c => { iaConversa = c; }, conv: () => iaConversa, IA_SUG_FOTO};`, ctx);
+    this.f = {iaSeguintes, iaTextoPuro, iaHistLer, iaGuardar, iaFormatarGuia, iaContextoFoto, por: c => { iaConversa = c; }, conv: () => iaConversa, IA_SUG_FOTO};`, ctx);
   return {...ctx.f, guardado};
 }
 test('perguntas seguintes: pelo diagnóstico, pelo Agrofit ou pelo ZARC; nada depois de erro', () => {
@@ -103,4 +103,17 @@ test('conversas guardadas: sem as fotos, com título da primeira pergunta e da f
   assert.doesNotMatch(a.guardado['agro-ia-conversas'], /base64/);
   a.por([...a.conv(), {de: 'pessoa', texto: 'E o nível de ação?'}]); a.iaGuardar();
   assert.equal(a.iaHistLer().length, 1); // mesma conversa, atualizada
+});
+
+test('guia de cultivo: cada "## título" vira seção que abre e fecha (a primeira aberta)', () => {
+  const {iaFormatarGuia} = appConversa();
+  const h = iaFormatarGuia('Guia da ervilhaca.\n## Planejamento\n- cobertura\n## Semeadura\n**Densidade:** 50 kg/ha');
+  assert.match(h, /^<p>Guia da ervilhaca\.<\/p><details class="edy-sec" open><summary>Planejamento<\/summary><ul><li>cobertura<\/li><\/ul><\/details><details class="edy-sec"><summary>Semeadura<\/summary>/);
+  assert.match(h, /<b>Densidade:<\/b> 50 kg\/ha/);
+  assert.equal(iaFormatarGuia('Sem títulos'), '<p>Sem títulos</p>');
+});
+test('foto: o Edy recebe só os nomes do estoque (para conferir o registro), sem quantidades', () => {
+  const c = appConversa().iaContextoFoto();
+  assert.deepEqual([...c.estoque], ['Glifosato']);
+  assert.doesNotMatch(JSON.stringify(c), /"saldo"|"minimo"/);
 });
