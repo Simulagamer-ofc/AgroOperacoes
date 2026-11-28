@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta2` — **Edy responde em voz (IA de voz do Google).**
+- **🔊 Ouvir:** em cada resposta do Edy, um toque lê a resposta em voz alta; tocar de novo para. A voz é gerada no servidor pela IA de voz do Google (Gemini TTS, modelo e voz em `GEMINI_MODELO_VOZ` e `GEMINI_VOZ`), com a chave só no servidor.
+- **Começa rápido:** a resposta vai em pedaços (o primeiro curto); enquanto um toca, o próximo já vem. Ouvir de novo a mesma resposta não gasta: o áudio fica na memória do aparelho nesta sessão.
+- **Fala como a gente fala:** sem asteriscos, links e símbolos; datas, unidades e valores por extenso ("28 de novembro", "60 sacas por hectare", "25 milímetros", "1.250,00 reais").
+- **Limite à parte:** a voz conta separado das perguntas (`IA_VOZ_LIMITE_DIA`, padrão 150 pedaços por pessoa por dia). Não precisa atualizar o APK.
+- **Ajustes:** no guia de cultivo, o título de cada seção fica só com o nome ("Planejamento", "Semeadura"…); na lista de produtos registrados, a toxicologia sai sem o caractere estranho que vinha do arquivo do MAPA.
+
 `1.2.29-beta1` — **Edy mais técnico, guia de cultivo e produtos registrados (modo seguro).**
 - **Guia de cultivo:** pergunte "como cultivar ervilhaca, do preparo do solo à colheita" e o Edy monta o guia completo em seções que abrem e fecham (planejamento, preparo e correção do solo, adubação, cultivares, semeadura, manejo, colheita, riscos e calendário), com fontes e usando a análise de solo da fazenda.
 - **Respostas mais técnicas:** recomendação clara (o que, quando e como) com os números e a fonte de cada um.

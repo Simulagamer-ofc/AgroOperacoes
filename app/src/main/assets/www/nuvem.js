@@ -190,13 +190,14 @@ function nvMensagem(data, status) {
   return bruto ? `Erro do servidor (${status}${cod ? ' ' + cod : ''}): ${bruto}` : `Erro do servidor (${status}).`;
 }
 
-async function nvHttp(caminho, {method = 'GET', body, auth = true, headers = {}, tentar = true} = {}) {
+async function nvHttp(caminho, {method = 'GET', body, auth = true, headers = {}, tentar = true, binario = false} = {}) {
   if (auth) { if (!nv.sessao) throw new NvErro('Entre na sua conta para sincronizar.', {sessao: true}); await nvTokenValido(); }
   const h = {apikey: NUVEM.chave, 'Content-Type': 'application/json', ...headers};
   if (auth) h.Authorization = 'Bearer ' + nv.sessao.access_token;
   let res;
   try { res = await fetch(NUVEM.url + caminho, {method, headers: h, body: body === undefined ? undefined : JSON.stringify(body)}); } catch { throw new NvErro('Sem conexão com o servidor.', {rede: true}); }
-  if (res.status === 401 && auth && tentar && nv.sessao?.refresh_token) { await nvRenovar(); return nvHttp(caminho, {method, body, auth, headers, tentar: false}); }
+  if (res.status === 401 && auth && tentar && nv.sessao?.refresh_token) { await nvRenovar(); return nvHttp(caminho, {method, body, auth, headers, tentar: false, binario}); }
+  if (binario && res.ok) return res.blob(); // ex.: o áudio da voz do Edy
   const texto = await res.text();
   let data = null; try { data = texto ? JSON.parse(texto) : null; } catch { data = texto; }
   if (!res.ok) { const e = new NvErro(nvMensagem(data, res.status), {sessao: res.status === 401}); e.status = res.status; e.codigo = data?.code || ''; throw e; }

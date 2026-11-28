@@ -2605,6 +2605,15 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .edy-mini{display:inline-block;width:24px;height:24px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(95,227,154,.55),0 0 8px rgba(70,170,255,.35)}
 .edy-resp-acoes{display:flex;gap:6px;margin:10px 0 2px}
 .edy-resp-acoes button{display:inline-flex;align-items:center;gap:5px;min-height:36px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:.85rem;cursor:pointer}
+/* Voz do Edy: Ouvir → Preparando a voz… → Parar (com a onda) */
+.edy-resp-acoes .edy-ouvir.ativo{border-color:var(--green);color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--panel))}
+.edy-resp-acoes .edy-ouvir .ia-roda{width:13px;height:13px}
+.edy-onda{display:inline-flex;align-items:flex-end;gap:2px;height:13px}
+.edy-onda i{width:3px;height:100%;border-radius:2px;background:currentColor;animation:edy-onda .9s ease-in-out infinite}
+.edy-onda i:nth-child(2){animation-delay:-.3s}.edy-onda i:nth-child(3){animation-delay:-.6s}
+@keyframes edy-onda{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.edy-onda i{transform-origin:bottom}
+@media (prefers-reduced-motion:reduce){.edy-onda i{animation:none;transform:scaleY(.7)}}
 .edy-seguintes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
 .edy-seguintes .chip{border-color:#2f8fe0;color:#1f6fd1;background:rgba(47,143,224,.06);text-align:left;white-space:normal}
 :root[data-theme="dark"] .edy-seguintes .chip{color:#8cc8ff;border-color:#3a7fc0}

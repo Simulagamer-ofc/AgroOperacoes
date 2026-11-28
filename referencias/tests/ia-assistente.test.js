@@ -79,7 +79,7 @@ function appConversa() {
     localStorage: {setItem: (k, v) => { guardado[k] = v; }}, safeStorage: {get: k => guardado[k] ?? null, set: (k, v) => { guardado[k] = v; }},
     nv: {fazenda: {id: 'faz-1'}}, window: {}, today: () => '2026-11-27', esc: x => String(x)});
   vm.runInContext(fs.readFileSync(path.join(www, 'ia-assistente.js'), 'utf8') + `
-    this.f = {iaSeguintes, iaTextoPuro, iaHistLer, iaGuardar, iaFormatarGuia, iaContextoFoto, por: c => { iaConversa = c; }, conv: () => iaConversa, IA_SUG_FOTO};`, ctx);
+    this.f = {iaSeguintes, iaTextoPuro, iaPartesFala, iaBolhas, iaHistLer, iaGuardar, iaFormatarGuia, iaContextoFoto, por: c => { iaConversa = c; }, conv: () => iaConversa, IA_SUG_FOTO};`, ctx);
   return {...ctx.f, guardado};
 }
 test('perguntas seguintes: pelo diagnóstico, pelo Agrofit ou pelo ZARC; nada depois de erro', () => {
@@ -118,4 +118,24 @@ test('foto: o Edy recebe só os nomes do estoque (para conferir o registro), sem
   const c = appConversa().iaContextoFoto();
   assert.deepEqual([...c.estoque], ['Glifosato']);
   assert.doesNotMatch(JSON.stringify(c), /"saldo"|"minimo"/);
+});
+
+test('voz: a resposta vira pedaços (o primeiro curto, para começar a falar logo), sem linhas vazias ou só de símbolos', () => {
+  const {iaPartesFala} = appConversa();
+  assert.deepEqual([...iaPartesFala('**Resumo:** choveu 20 mm.\n\n---\n- Pode pulverizar amanhã cedo.')], ['**Resumo:** choveu 20 mm.\n- Pode pulverizar amanhã cedo.']);
+  const guia = Array.from({length: 40}, (_, k) => `## Seção ${k}\n- ${'Linha de orientação técnica para o produtor. '.repeat(3)}`).join('\n');
+  const p = iaPartesFala(guia);
+  assert.ok(p.length > 3 && p.length <= 12);
+  assert.ok(p[0].length <= 380, 'primeiro pedaço curto');
+  assert.ok(p.slice(1).every(x => x.length <= 1300));
+  const longa = iaPartesFala('Frase número um bem comprida para o teste. '.repeat(30));
+  assert.ok(longa.length >= 2 && longa[0].length <= 380, 'linha comprida quebra nas frases');
+  assert.equal(iaPartesFala('').length, 0);
+});
+test('voz: botão Ouvir em cada resposta do Edy (não nos erros nem nas mensagens da pessoa)', () => {
+  const a = appConversa();
+  a.por([{de: 'pessoa', texto: 'Choveu?'}, {de: 'ia', texto: 'Choveu 20 mm.'}, {de: 'ia', texto: '⚠️ Sem internet', erro: true}]);
+  const h = a.iaBolhas();
+  assert.equal((h.match(/data-act="ia-ouvir"/g) || []).length, 1);
+  assert.match(h, /data-act="ia-ouvir" data-id="1"[^>]*>🔊 Ouvir/);
 });

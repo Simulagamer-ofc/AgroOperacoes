@@ -87,8 +87,9 @@ export function resumirAgrofit(linhas: LinhaAgrofit[], cultura: string, alvo: st
 const minusc = (t: string) => /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; // "Buva" → "buva" no meio da frase
 const semGrupo = (t: string) => String(t || '').replace(/\s*\([^)]*\)/g, '').trim(); // "2,4-D (ácido ariloxialcanóico)" → "2,4-D"
 const empresa = (t: string) => String(t || '').split(/\s*[-–]\s+|\s{2,}/)[0].trim(); // sem a cidade ("Ltda.- Porto Alegre /RS")
-const toxCurta = (t: string) => { const m = String(t || '').match(/Categoria\s*(\d)\s*[-–]?\s*(?:Produto\s+)?(.*)/i); return m ? `tox. ${m[1]}${m[2] ? ` (${m[2].trim().toLowerCase()})` : ''}` : /n[aã]o classificado/i.test(t) ? 'tox. não classificado' : String(t || ''); };
-const ambCurta = (t: string) => { const m = String(t || '').match(/Produto\s+(.+?)\s+ao\s+Meio/i); return m ? `amb.: ${m[1].toLowerCase()}` : ''; };
+const semControle = (t: string) => String(t || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s{2,}/g, ' ').trim(); // o CSV traz o "–" do Windows como caractere de controle
+const toxCurta = (t: string) => { t = semControle(t); const m = t.match(/Categoria\s*(\d)\s*[-–]?\s*(?:Produto\s+)?(.*)/i); return m ? `tox. ${m[1]}${m[2] ? ` (${m[2].trim().toLowerCase()})` : ''}` : /n[aã]o classificado/i.test(t) ? 'tox. não classificado' : String(t || ''); };
+const ambCurta = (t: string) => { const m = semControle(t).match(/Produto\s+(.+?)\s+ao\s+Meio/i); return m ? `amb.: ${m[1].toLowerCase()}` : ''; };
 /** Uma linha por produto: nome comercial — empresa · ingrediente · classe · toxicologia · ambiental · registro. */
 export const linhaProduto = (p: Produto) => `${p.marcas} — ${[empresa(p.titular), semGrupo(p.ingrediente), p.classe, toxCurta(p.tox), ambCurta(p.amb), `reg. ${p.registro}`].filter(Boolean).join(' · ')}${p.organico ? ' · permitido no orgânico' : ''}`;
 /** Produtos comerciais registrados para a cultura × alvo: em ordem alfabética, sem dose e sem "o melhor" (modo seguro). */
