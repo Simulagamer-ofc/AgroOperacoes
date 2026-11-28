@@ -70,3 +70,37 @@ test('Edy: ids para preparar registros, tipos de operação e produtividade (cus
   assert.equal(adm.produtividade[0].talhoes[0].custoHa, 4441.99);
   assert.equal(adm.produtividade[0].custoPorSaca, 71.2);
 });
+
+// Conversa: perguntas seguintes, copiar e conversas guardadas no aparelho
+function appConversa() {
+  const guardado = {}, sess = {};
+  const ctx = vm.createContext({Math, Date, JSON, Number, String, Array, Object, Set, Infinity, console, db: base(), VIEWS: {}, TITLES: {}, ACTIONS: {},
+    sessionStorage: {getItem: k => sess[k] ?? null, setItem: (k, v) => { sess[k] = v; }, removeItem: k => { delete sess[k]; }},
+    localStorage: {setItem: (k, v) => { guardado[k] = v; }}, safeStorage: {get: k => guardado[k] ?? null, set: (k, v) => { guardado[k] = v; }},
+    nv: {fazenda: {id: 'faz-1'}}, window: {}, today: () => '2026-11-27', esc: x => String(x)});
+  vm.runInContext(fs.readFileSync(path.join(www, 'ia-assistente.js'), 'utf8') + `
+    this.f = {iaSeguintes, iaTextoPuro, iaHistLer, iaGuardar, por: c => { iaConversa = c; }, conv: () => iaConversa, IA_SUG_FOTO};`, ctx);
+  return {...ctx.f, guardado};
+}
+test('perguntas seguintes: pelo diagnóstico, pelo Agrofit ou pelo ZARC; nada depois de erro', () => {
+  const {iaSeguintes, IA_SUG_FOTO} = appConversa();
+  assert.deepEqual([...iaSeguintes({de: 'ia', diagnostico: {alvo: 'Buva', tipo: 'Planta daninha'}})], ['Qual o melhor momento para controlar buva?', 'Como evitar buva na próxima safra?', IA_SUG_FOTO]);
+  assert.equal(iaSeguintes({de: 'ia', oficiais: [{titulo: 'Registrado no MAPA (Agrofit) — Soja × Ferrugem-asiática'}]})[0], 'Qual o nível de controle de ferrugem-asiática na soja?');
+  assert.equal(iaSeguintes({de: 'ia', oficiais: [{titulo: 'ZARC — Passo Fundo/RS, safra 2026/2027'}]})[0], 'Qual grupo de maturação é melhor para Passo Fundo/RS?');
+  assert.equal(iaSeguintes({de: 'ia', erro: true, diagnostico: {alvo: 'x', tipo: 'Praga'}}).length, 0);
+  assert.equal(iaSeguintes({de: 'ia', texto: 'Choveu 20 mm.'}).length, 0);
+});
+test('copiar: texto sem a marcação', () => {
+  assert.equal(appConversa().iaTextoPuro('**Prováveis:** buva (*Conyza*)\n- palhada'), 'Prováveis: buva (Conyza)\n• palhada');
+});
+test('conversas guardadas: sem as fotos, com título da primeira pergunta e da fazenda certa', () => {
+  const a = appConversa();
+  a.por([{de: 'pessoa', texto: '', fotos: ['data:image/jpeg;base64,AAAA']}, {de: 'ia', texto: 'Ferrugem', diagnostico: {alvo: 'Ferrugem', tipo: 'Doença'}}]);
+  a.iaGuardar();
+  const l = a.iaHistLer();
+  assert.equal(l.length, 1); assert.equal(l[0].fazenda, 'faz-1'); assert.equal(l[0].titulo, a.IA_SUG_FOTO);
+  assert.equal(l[0].conversa[0].fotos, undefined); assert.equal(l[0].conversa[0].fotosN, 1);
+  assert.doesNotMatch(a.guardado['agro-ia-conversas'], /base64/);
+  a.por([...a.conv(), {de: 'pessoa', texto: 'E o nível de ação?'}]); a.iaGuardar();
+  assert.equal(a.iaHistLer().length, 1); // mesma conversa, atualizada
+});
