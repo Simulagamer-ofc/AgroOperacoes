@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.28-beta2` — **Conversa do Edy mais fácil de ler e guardada no aparelho.**
+- **Resposta em largura total**, sem balão, com um cabeçalho pequeno (Edy · pesquisou em 3 fontes oficiais / diagnóstico pela foto). O cartão "Bom dia" aparece só com a conversa vazia; com conversa, ficam os botões **Conversas** e **Nova conversa**.
+- **Perguntas seguintes:** depois da resposta, 2 ou 3 sugestões pelo que o Edy acabou de responder (diagnóstico da foto, Agrofit ou ZARC).
+- **Copiar** a resposta (sem a marcação).
+- **Conversas guardadas no aparelho**, por fazenda e sem as fotos (as 15 últimas): abrir de novo ou apagar.
+- Aviso na tela vazia: "O Edy pode errar. Confira no campo e com o seu agrônomo."
+
 `1.2.28-beta1` — **Edy com o globo da marca girando e atalho na barra de baixo.**
 - **Globo no centro da barra de baixo.** Em qualquer tela, o globo do MercaPlant (com um anel de luz girando) abre o Edy. O **Estoque** saiu da barra de baixo e continua no menu ☰ (Estoque e insumos).
 - **Tela do Edy nova.** Com a conversa vazia, aparece o logo com o globo girando devagar (uma volta a cada 16 s) dentro de um painel tecnológico: anel com marcações, grade holográfica, radar, a linha de varredura e as coordenadas da sede. No lugar do "Oi! Eu sou o Edy", **Edy online — Em que posso ajudar hoje?**

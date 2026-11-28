@@ -110,7 +110,57 @@ function iaContexto(hoje = today()) {
 // ---------- Tela ----------
 let iaConversa = [];
 try { iaConversa = JSON.parse(sessionStorage.getItem('ia-conversa') || '[]'); } catch { iaConversa = []; }
-const iaGuardar = () => { try { sessionStorage.setItem('ia-conversa', JSON.stringify(iaConversa.slice(-30))); } catch { /* sem armazenamento */ } };
+const iaGuardar = () => { try { sessionStorage.setItem('ia-conversa', JSON.stringify(iaConversa.slice(-30))); } catch { /* sem armazenamento */ } iaHistGuardar(); };
+
+// ---------- Conversas guardadas no aparelho (sem as fotos), por fazenda ----------
+const IA_HIST = 'agro-ia-conversas', IA_HIST_MAX = 15;
+let iaConvId = (() => { try { return sessionStorage.getItem('ia-conversa-id') || ''; } catch { return ''; } })();
+const iaHistFazenda = () => (typeof nv !== 'undefined' && nv?.fazenda?.id) || 'local';
+function iaHistLer() { try { const l = JSON.parse(safeStorage.get(IA_HIST) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } }
+/** Fotos não vão para o histórico (pesadas): fica só quantas eram. */
+const iaSemFotos = c => c.map(m => m.fotos?.length ? (({fotos, ...r}) => ({...r, fotosN: fotos.length}))(m) : m);
+function iaHistGuardar() {
+  if (!iaConversa.length) return;
+  if (!iaConvId) { iaConvId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); try { sessionStorage.setItem('ia-conversa-id', iaConvId); } catch { /* */ } }
+  const p = iaConversa.find(m => m.de !== 'ia') || {};
+  const titulo = String(p.texto || '').trim() || ((p.fotos?.length || p.fotosN) ? IA_SUG_FOTO : 'Conversa');
+  let l = [{id: iaConvId, fazenda: iaHistFazenda(), titulo: titulo.slice(0, 90), em: new Date().toISOString(), conversa: iaSemFotos(iaConversa.slice(-20))}, ...iaHistLer().filter(x => x.id !== iaConvId)].slice(0, IA_HIST_MAX);
+  for (let i = 0; i < 4 && l.length; i++) { // sem espaço: tira as mais antigas
+    try { localStorage.setItem(IA_HIST, JSON.stringify(l)); return; } catch { l = l.slice(0, Math.max(1, Math.floor(l.length / 2))); if (l.length === 1 && i > 1) return; }
+  }
+}
+function iaHistLista() {
+  const faz = iaHistFazenda(), l = iaHistLer().filter(x => x.fazenda === faz);
+  const quando = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'}) + ' ' + d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}); };
+  dialog.innerHTML = `<h3>Conversas com o Edy</h3>${l.length ? `<ul class="edy-hist">${l.map(x => `<li><button type="button" class="edy-hist-abrir" data-act="ia-hist-abrir" data-id="${esc(x.id)}"><b>${esc(x.titulo)}</b><small>${esc(quando(x.em))} · ${(x.conversa || []).length} mensagens</small></button><button type="button" class="edy-hist-apagar" data-act="ia-hist-apagar" data-id="${esc(x.id)}" aria-label="Apagar conversa" title="Apagar">🗑</button></li>`).join('')}</ul>` : '<p class="nota">Ainda não tem conversas guardadas.</p>'}
+    <p class="nota">Ficam só neste aparelho, sem as fotos. Guarda as ${IA_HIST_MAX} últimas.</p><div class="actions"><button class="secondary" data-close>Fechar</button></div>`;
+  $('[data-close]', dialog).onclick = closeModal;
+  modal.classList.add('open');
+}
+
+/** Perguntas seguintes sugeridas depois da última resposta (pelo que o Edy acabou de responder). */
+const iaMinusc = t => /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; // "Buva" → "buva" no meio da frase
+function iaSeguintes(m) {
+  if (!m || m.de !== 'ia' || m.erro) return [];
+  const d = m.diagnostico, a = d?.alvo && iaMinusc(d.alvo);
+  if (d && a) {
+    const por = {Praga: [`Qual o nível de ação de ${a}?`, `Como monitorar ${a} na lavoura?`], 'Doença': [`Que condições favorecem ${a}?`, `Como confirmar ${a} no campo?`],
+      'Planta daninha': [`Qual o melhor momento para controlar ${a}?`, `Como evitar ${a} na próxima safra?`], 'Deficiência': [`Como corrigir ${a}?`, 'Como confirmar pela análise de solo?']}[d.tipo];
+    if (por) return [...por, IA_SUG_FOTO];
+  }
+  const ofi = m.oficiais || [], ag = ofi.map(o => String(o.titulo || '').match(/Agrofit\)\s*—\s*(.+?)\s*×\s*(.+)$/)).find(Boolean);
+  if (ag) { const cult = ag[1], alvo = iaMinusc(ag[2]); return [`Qual o nível de controle de ${alvo} na ${cult.toLowerCase()}?`, `Qual o melhor momento para controlar ${alvo}?`, IA_SUG_FOTO]; }
+  const z = ofi.map(o => String(o.titulo || '').match(/^ZARC\s*—\s*(.+?),\s*safra/)).find(Boolean);
+  if (z) return [`Qual grupo de maturação é melhor para ${z[1]}?`, 'Posso semear nesta semana?'];
+  return [];
+}
+/** Texto da resposta sem a marcação (para copiar). */
+const iaTextoPuro = t => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2').replace(/^\s*[-*•]\s+/gm, '• ');
+function iaCabecalho(m) {
+  const fo = (m.fontes || []).filter(f => f.oficial).length, n = (m.fontes || []).length;
+  const sub = m.diagnostico ? 'diagnóstico pela foto' : fo ? `pesquisou em ${fo} ${fo === 1 ? 'fonte oficial' : 'fontes oficiais'}` : n ? `pesquisou em ${n} ${n === 1 ? 'fonte' : 'fontes'}` : (m.acoes || []).length ? 'preparou para você conferir' : '';
+  return `<div class="edy-cab"><span class="edy-mini" aria-hidden="true" style="${typeof edyGloboFoto === 'function' ? edyGloboFoto(24) : ''}"></span><b>Edy</b>${sub ? `<small>· ${sub}</small>` : ''}</div>`;
+}
 const IA_SUG_FOTO = '📷 Foto da lavoura';
 // Um só Edy: ele mesmo decide se responde com os dados da fazenda ou pesquisa nas fontes técnicas
 const IA_SUGESTOES = [IA_SUG_FOTO, 'O que tenho para hoje?', 'Posso pulverizar amanhã?', 'Como foi a safra por talhão?', 'Nível de ação do percevejo na soja', 'Quanto choveu no mês?'];
@@ -126,14 +176,16 @@ function iaFormatar(t) {
 }
 const iaLink = u => /^https:\/\//.test(String(u || '')) ? String(u) : '';
 function iaBolhas() {
-  if (!iaConversa.length) return `<div class="ia-vazio">${typeof edyCenaHtml === 'function' ? edyCenaHtml(db.settings?.local) : ''}<span class="edy-online">Edy online</span><b>Em que posso ajudar hoje?</b></div>`;
+  if (!iaConversa.length) return `<div class="ia-vazio">${typeof edyCenaHtml === 'function' ? edyCenaHtml(db.settings?.local) : ''}<span class="edy-online">Edy online</span><b>Em que posso ajudar hoje?</b><small class="edy-aviso">O Edy pode errar. Confira no campo e com o seu agrônomo.</small></div>`;
   return iaConversa.map((m, i) => {
-    if (m.de !== 'ia') return `<div class="ia-msg pessoa">${(m.fotos || []).length ? `<div class="ia-msg-fotos">${m.fotos.filter(f => /^data:image\/(jpeg|png|webp);base64,/.test(f)).map(f => `<img src="${f}" alt="Foto enviada ao Edy">`).join('')}</div>` : ''}${m.texto ? `<p>${esc(m.texto)}</p>` : ''}</div>`;
+    if (m.de !== 'ia') return `<div class="ia-msg pessoa">${!(m.fotos || []).length && m.fotosN ? `<div class="ia-msg-fotos"><span class="ia-foto-guardada">📷 ${m.fotosN} ${m.fotosN === 1 ? 'foto' : 'fotos'}</span></div>` : ''}${(m.fotos || []).length ? `<div class="ia-msg-fotos">${m.fotos.filter(f => /^data:image\/(jpeg|png|webp);base64,/.test(f)).map(f => `<img src="${f}" alt="Foto enviada ao Edy">`).join('')}</div>` : ''}${m.texto ? `<p>${esc(m.texto)}</p>` : ''}</div>`;
     const acoes = (m.acoes || []).map((a, k) => typeof edyCartaoAcao === 'function' ? edyCartaoAcao(a, `${i}|${k}`, (m.abertas || []).includes(k) ? 'aberto' : '') : '').join('');
     const fontes = (m.fontes || []).filter(f => iaLink(f.url)), d = m.diagnostico;
     const diag = d ? `<div class="edy-diag conf-${esc(d.confianca)}"><span>🔍 ${esc(d.tipo)}</span><b>${esc(d.alvo)}</b><small>confiança ${esc({alta: 'alta', media: 'média', baixa: 'baixa'}[d.confianca] || d.confianca)}</small></div>` : '';
     const ofi = (m.oficiais || []).map(o => `<details class="edy-oficial"><summary>📋 ${esc(o.titulo)}</summary><ul>${(o.linhas || []).map(l => `<li>${esc(l)}</li>`).join('')}</ul><small>Fonte: ${iaLink(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.fonte)}</a>` : esc(o.fonte)}</small></details>`).join('');
-    return `<div class="ia-msg ia">${diag}${iaFormatar(m.texto)}${ofi}${acoes ? `<div class="edy-acoes">${acoes}</div>` : ''}${fontes.length ? `<div class="ia-fontes"><span>Fontes:</span>${fontes.map(f => `<a class="${f.oficial ? 'oficial' : ''}" href="${esc(iaLink(f.url))}" target="_blank" rel="noopener noreferrer" title="${f.oficial ? 'Fonte técnica/oficial' : 'Outra fonte: confira'}">${f.oficial ? '✔ ' : ''}${esc(f.titulo)}</a>`).join('')}</div>` : ''}</div>`;
+    const ultima = i === iaConversa.length - 1, seg = ultima ? iaSeguintes(m) : [];
+    const rodape = m.erro ? '' : `<div class="edy-resp-acoes"><button type="button" data-act="ia-copiar" data-id="${i}" aria-label="Copiar a resposta">⧉ Copiar</button></div>${seg.length ? `<div class="edy-seguintes">${seg.map(q => `<button type="button" class="chip" data-act="ia-sug" data-id="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`;
+    return `<div class="ia-msg ia${m.erro ? ' erro' : ''}">${m.erro ? '' : iaCabecalho(m)}${diag}${iaFormatar(m.texto)}${ofi}${acoes ? `<div class="edy-acoes">${acoes}</div>` : ''}${fontes.length ? `<div class="ia-fontes"><span>Fontes:</span>${fontes.map(f => `<a class="${f.oficial ? 'oficial' : ''}" href="${esc(iaLink(f.url))}" target="_blank" rel="noopener noreferrer" title="${f.oficial ? 'Fonte técnica/oficial' : 'Outra fonte: confira'}">${f.oficial ? '✔ ' : ''}${esc(f.titulo)}</a>`).join('')}</div>` : ''}${rodape}</div>`;
   }).join('');
 }
 /* Microfone do Edy */
@@ -166,10 +218,13 @@ window.onVoz = ({etapa, texto, nivel} = {}) => {
   if (etapa === 'erro') iaVozFim(texto);
 };
 const IA_ENVIAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const IA_IC_HIST = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4v4h4M12 7.5V12l3 2"/></svg>';
+const IA_IC_NOVA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 VIEWS.assistente = () => {
   const ligado = typeof nvVinculado === 'function' && nvVinculado(), ic = (n, t) => (typeof iconeMenu === 'function' && iconeMenu(n, t)) || '';
   return `<section class="edy-tela">
-    <div class="edy-topo">${typeof edyCartaoResumo === 'function' ? edyCartaoResumo(false) : ''}${iaConversa.length ? '<button type="button" class="edy-novo" data-act="ia-limpar" aria-label="Nova conversa" title="Nova conversa"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>' : ''}</div>
+    ${iaConversa.length ? `<div class="edy-barra-conv"><button type="button" data-act="ia-historico">${IA_IC_HIST} Conversas</button><button type="button" data-act="ia-limpar">${IA_IC_NOVA} Nova conversa</button></div>`
+      : `<div class="edy-topo">${typeof edyCartaoResumo === 'function' ? edyCartaoResumo(false) : ''}${iaHistLer().some(x => x.fazenda === iaHistFazenda()) ? `<button type="button" class="edy-novo" data-act="ia-historico" aria-label="Conversas anteriores" title="Conversas anteriores">${IA_IC_HIST}</button>` : ''}</div>`}
     <div class="ia-msgs" id="iaMsgs" aria-live="polite">${iaBolhas()}</div>
     ${iaConversa.length ? '' : `<div class="ia-sug">${IA_SUGESTOES.map(s => `<button type="button" class="chip" data-act="ia-sug" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
     ${ligado ? `<div class="ia-fotos" id="iaFotos">${iaFotosHtml()}</div>
@@ -295,7 +350,15 @@ Object.assign(ACTIONS, {
   'ia-foto-tirar': i => { iaFotos.splice(Number(i), 1); const box = $('#iaFotos'); if (box) box.innerHTML = iaFotosHtml(); iaCaber(); },
   'ia-sug': q => { if (q === IA_SUG_FOTO) { if (parseRoute().name !== 'assistente') go('assistente'); return setTimeout(() => $('[data-ia-foto]')?.click(), 50); }
     if (parseRoute().name !== 'assistente') { try { sessionStorage.setItem('ia-pendente', q); } catch { /* */ } go('assistente'); } else iaPerguntar(q); },
-  'ia-limpar': () => { iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaGuardar(); render(); },
+  'ia-limpar': () => { iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } iaGuardar(); render(); },
+  'ia-historico': () => iaHistLista(),
+  'ia-hist-abrir': id => { const x = iaHistLer().find(c => c.id === id); if (!x) return; iaConversa = (x.conversa || []).slice(); iaFotos = []; iaArqDiag.clear(); iaConvId = x.id;
+    try { sessionStorage.setItem('ia-conversa-id', x.id); sessionStorage.setItem('ia-conversa', JSON.stringify(iaConversa)); } catch { /* */ } closeModal(); parseRoute().name === 'assistente' ? render() : go('assistente'); },
+  'ia-hist-apagar': id => { const l = iaHistLer().filter(c => c.id !== id); try { localStorage.setItem(IA_HIST, JSON.stringify(l)); } catch { /* */ }
+    if (id === iaConvId) { iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } } iaHistLista(); },
+  'ia-copiar': i => { const t = iaTextoPuro(iaConversa[Number(i)]?.texto); if (!t) return;
+    const ok = () => showToast('Resposta copiada'), velho = () => { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch { showToast('Não deu para copiar', true); } a.remove(); };
+    navigator.clipboard?.writeText ? navigator.clipboard.writeText(t).then(ok, velho) : velho(); },
   // Registro preparado pelo Edy: abre o formulário preenchido
   'edy-acao': ref => {
     const [i, k] = String(ref).split('|').map(Number), m = iaConversa[i], a = m?.acoes?.[k]; if (!a || typeof edyAbrirAcao !== 'function') return;

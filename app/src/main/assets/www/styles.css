@@ -2597,3 +2597,23 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 :root[data-theme="light"] .mobile-nav .nv-edy .edy-globo{box-shadow:0 0 0 5px #fff}
 .mobile-nav .nv-edy.active{color:var(--green)}
 @media(prefers-reduced-motion:reduce){.edy-cena *,.edy-cena *:after,.edy-globo:before,.edy-online:before{animation:none!important}}
+/* Edy: resposta em largura total (sem balão), cabeçalho, copiar, perguntas seguintes, conversas guardadas */
+.edy-tela .ia-msg.ia:not(.pensando):not(.erro){align-self:stretch;max-width:100%;background:transparent;border:0;box-shadow:none;border-radius:0;padding:4px 2px 8px}
+.edy-tela .ia-msg.ia.erro{align-self:stretch;max-width:100%}
+.edy-cab{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:.88rem;color:var(--text)}
+.edy-cab small{color:var(--muted);font-size:.8rem}
+.edy-mini{display:inline-block;width:24px;height:24px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(95,227,154,.55),0 0 8px rgba(70,170,255,.35)}
+.edy-resp-acoes{display:flex;gap:6px;margin:10px 0 2px}
+.edy-resp-acoes button{display:inline-flex;align-items:center;gap:5px;min-height:36px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:.85rem;cursor:pointer}
+.edy-seguintes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
+.edy-seguintes .chip{border-color:#2f8fe0;color:#1f6fd1;background:rgba(47,143,224,.06);text-align:left;white-space:normal}
+:root[data-theme="dark"] .edy-seguintes .chip{color:#8cc8ff;border-color:#3a7fc0}
+.ia-vazio small.edy-aviso{color:var(--muted);font-size:.78rem;margin-top:2px;border:0;background:none;padding:0;box-shadow:none;max-width:none}
+.edy-barra-conv{display:flex;justify-content:space-between;gap:8px}
+.edy-barra-conv button{display:inline-flex;align-items:center;gap:6px;min-height:40px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+.ia-foto-guardada{display:inline-block;padding:4px 10px;border-radius:10px;background:rgba(255,255,255,.18);font-size:.85rem}
+.edy-hist{list-style:none;margin:6px 0;padding:0;display:grid;gap:8px;max-height:58vh;overflow:auto}
+.edy-hist li{display:flex;gap:6px;align-items:stretch}
+.edy-hist-abrir{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:10px 12px;font:inherit;cursor:pointer;display:grid;gap:2px}
+.edy-hist-abrir b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edy-hist-abrir small{color:var(--muted)}
+.edy-hist-apagar{width:46px;border:1px solid var(--line);background:var(--panel);border-radius:14px;font-size:1.05rem;cursor:pointer}
