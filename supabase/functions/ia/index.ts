@@ -10,6 +10,9 @@
 //             no modo normal, se a pergunta for dúvida agronômica geral, o chat marca e o agrônomo responde na mesma hora
 //   foto      Edy agrônomo pela foto: identifica praga, doença, planta daninha ou deficiência e diz como manejar (com fontes)
 //             {farm_id, acao, fotos:[{tipo, dados(base64)}] (1 a 3), pergunta?, contexto} → {resposta, diagnostico:{alvo, tipo, confianca}, fontes}
+//   falar     voz do Edy: lê em voz alta um pedaço da resposta (IA de voz do Google) e devolve o áudio (WAV)
+//             {farm_id, acao, texto} → audio/wav. Modelo: GEMINI_MODELO_VOZ (padrão gemini-3.8-flash-tts); voz: GEMINI_VOZ (padrão Charon).
+//             Conta à parte das perguntas: IA_VOZ_LIMITE_DIA pedaços por pessoa por dia (padrão 150).
 // A chave fica só aqui (segredo GEMINI_API_KEY); o app nunca vê. Modelo: GEMINI_MODELO (padrão gemini-3.1-flash-lite);
 // GEMINI_MODELO_CHAT troca o modelo só da conversa; GEMINI_MODELO_TECNICA, o do modo técnico (padrão gemini-3.5-flash-lite, que faz a busca);
 // GEMINI_MODELO_FOTO, o da foto (padrão gemini-3.5-flash, que enxerga melhor; se estiver ocupado, usa o técnico).
@@ -17,6 +20,7 @@
 // A IA só sugere: o app mostra o que leu para a pessoa conferir antes de salvar.
 // Publicar com verify_jwt = false: a própria função confere o login (getUser + farm_role) e o teste (ia_teste).
 import {createClient, type SupabaseClient} from 'npm:@supabase/supabase-js@2';
+import {audioDaInteracao, infoWav, pcmParaWav, reamostrarWav, textoParaFala, usoDaInteracao} from './voz.ts';
 import {buscarOficiais, type Oficial, textoOficiais, URL_AGROFIT, URL_ZARC} from './oficiais.ts';
 import {acoesQuebradas, conversa, erroGemini, esquemaBoletim, esquemaChat, fontesDaResposta, type Grupo, instrucaoAssistente, instrucaoFoto, instrucaoGuia, instrucaoTecnica, lerChat, lerDiagnostico, MAX_FOTOS, TIPOS_FOTO, MAX_BASE64, MAX_CONTEXTO, MAX_PERGUNTA, normalizarBoletim, promptBoletim, textoDaResposta, TIPOS_ARQUIVO, type Turno} from './nucleo.ts';
 
@@ -56,6 +60,36 @@ async function chamarGemini(pedido: unknown, outroModelo = '', espera = 90000) {
     return {texto, fontes: fontesDaResposta(j), busca, entrada: Number(uso.promptTokenCount) || 0, saida: (Number(uso.candidatesTokenCount) || 0) + (Number(uso.thoughtsTokenCount) || 0), modelo};
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw Object.assign(new Error('A IA demorou demais para responder. Tente de novo.'), {status: 504});
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+// ---------- Voz do Edy ----------
+const MODELO_VOZ = 'gemini-3.8-flash-tts', VOZ_PADRAO = 'Charon';
+const ESTILO_VOZ = 'calmo, claro e cordial, no ritmo de uma conversa tranquila';
+const b64Bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function falar(texto: string, outroModelo = '', outraVoz = '') {
+  const fala = textoParaFala(texto);
+  if (!fala) throw Object.assign(new Error('Nada para ler nesta resposta.'), {status: 400});
+  const chave = (Deno.env.get('GEMINI_API_KEY') || '').trim(), modelo = (outroModelo || Deno.env.get('GEMINI_MODELO_VOZ') || MODELO_VOZ).trim();
+  const voz = (outraVoz || Deno.env.get('GEMINI_VOZ') || VOZ_PADRAO).trim();
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000), t0 = Date.now();
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {method: 'POST', signal: ctl.signal,
+      headers: {'Content-Type': 'application/json', 'x-goog-api-key': chave},
+      body: JSON.stringify({model: modelo, store: false,
+        input: [{type: 'user_input', content: [{type: 'text', text: fala, annotations: [{type: 'speech_metadata', style: ESTILO_VOZ}]}]}],
+        response_format: {type: 'audio'}, generation_config: {speech_config: [{voice: voz}]}})});
+    const corpo = await r.text();
+    if (!r.ok) { console.warn('voz', r.status, corpo.slice(0, 400)); const e = erroGemini(r.status, corpo); throw Object.assign(new Error(r.status === 429 ? e.msg : 'Não deu para gerar a voz agora. Tente de novo.'), {status: e.status, detalhe: corpo.slice(0, 300)}); }
+    const j = JSON.parse(corpo), a = audioDaInteracao(j);
+    if (!a) throw Object.assign(new Error('A IA não devolveu o áudio. Tente de novo.'), {status: 502});
+    let bytes: Uint8Array<ArrayBuffer> = b64Bytes(a.dados);
+    if (!infoWav(bytes)) bytes = pcmParaWav(bytes, Number(a.mime.match(/rate=(\d+)/)?.[1]) || 24000); // veio PCM sem cabeçalho
+    bytes = reamostrarWav(bytes, 16000); // vem a 24 kHz: 16 kHz basta para fala e pesa menos nos dados móveis
+    return {bytes, fala, modelo, voz, ms: Date.now() - t0, ...usoDaInteracao(j)};
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw Object.assign(new Error('A voz demorou demais. Tente de novo.'), {status: 504});
     throw e;
   } finally { clearTimeout(t); }
 }
@@ -170,6 +204,18 @@ Deno.serve(async req => {
       const r = await diagnosticar({...b, fotos}, /^gemini-[\w.-]+$/.test(String(b.modelo || '')) ? String(b.modelo) : '', admin());
       return resposta(200, {ok: true, teste: true, modelo: r.modelo, entrada: r.entrada, saida: r.saida, resposta: r.resposta, diagnostico: r.diagnostico, oficiais: r.oficiais, fontes: r.fontes, busca: r.busca});
     }
+    if (modoTeste && b.acao === 'falar') { // no teste, volta o resumo do áudio (não o áudio)
+      const nome = (x: unknown) => /^[\w./-]{2,80}$/.test(String(x || '')) ? String(x) : '';
+      try {
+        const r = await falar(String(b.texto || ''), nome(b.modelo), nome(b.voz));
+        const dv = new DataView(r.bytes.buffer, r.bytes.byteOffset, r.bytes.byteLength); let pico = 0; for (let i = 44; i + 1 < r.bytes.length; i += 2) pico = Math.max(pico, Math.abs(dv.getInt16(i, true)));
+        return resposta(200, {ok: true, teste: true, modelo: r.modelo, voz: r.voz, ms: r.ms, entrada: r.entrada, saida: r.saida, bytes: r.bytes.length, wav: infoWav(r.bytes), pico, fala: r.fala});
+      } catch (e) { return resposta((e as {status?: number}).status || 500, {message: (e as Error).message, detalhe: (e as {detalhe?: string}).detalhe}); }
+    }
+    if (modoTeste && b.acao === 'vozes') { // no teste: vozes da biblioteca do Google para um idioma (ex.: pt-BR)
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/voices?language_code=${encodeURIComponent(String(b.idioma || 'pt-BR'))}&page_size=100`, {headers: {'x-goog-api-key': (Deno.env.get('GEMINI_API_KEY') || '').trim()}});
+      return resposta(r.status, {status: r.status, corpo: (await r.text()).slice(0, 12000)});
+    }
     const fazenda = String(b.farm_id || '');
     if (!/^[0-9a-f-]{36}$/i.test(fazenda)) return erro(400, 'Fazenda inválida.');
     const auth = req.headers.get('Authorization') || '';
@@ -213,6 +259,18 @@ Deno.serve(async req => {
       const r = await diagnosticar(b, '', adm);
       await adm.rpc('ia_tokens', {p_user: quem.user.id, p_entrada: r.entrada, p_saida: r.saida}).then(() => {}, () => {});
       return resposta(200, {ok: true, modelo: r.modelo, resposta: r.resposta, diagnostico: r.diagnostico, oficiais: r.oficiais, fontes: r.fontes, usados: Number(usados), limite});
+    }
+    if (b.acao === 'falar') {
+      const texto = String(b.texto || '').slice(0, 4000);
+      if (!texto.trim()) return erro(400, 'Nada para ler.');
+      const adm = createClient(Deno.env.get('SUPABASE_URL')!, chaveSecreta(), {auth: {persistSession: false, autoRefreshToken: false}});
+      const limite = Number(Deno.env.get('IA_VOZ_LIMITE_DIA')) || 150;
+      const {data: usados, error: eUso} = await adm.rpc('ia_contar_voz', {p_user: quem.user.id, p_farm: fazenda, p_limite: limite});
+      if (eUso) { console.warn('ia_contar_voz', eUso.message); return erro(500, 'Não foi possível conferir o limite de uso da voz.'); }
+      if (Number(usados) < 0) return erro(429, 'Você chegou ao limite de respostas em voz hoje. Amanhã libera de novo.');
+      const r = await falar(texto);
+      await adm.rpc('ia_tokens', {p_user: quem.user.id, p_entrada: r.entrada, p_saida: r.saida}).then(() => {}, () => {});
+      return new Response(r.bytes, {status: 200, headers: {...cors, 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store'}});
     }
     return erro(400, 'Ação desconhecida.');
   } catch (e) {

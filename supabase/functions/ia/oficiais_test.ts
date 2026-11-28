@@ -68,6 +68,9 @@ Deno.test('produtos registrados: ordem alfabética, sem dose, e a IA não recebe
   assertEquals(linhaProduto({registro: '1215', marcas: '2,4-D 806 RN', marcas_n: [], titular: 'Rainbow Defensivos Agrícolas Ltda.- Porto Alegre /RS', formulacao: 'SL', ingrediente: '2,4-D-dimetilamina (ácido ariloxialcanóico)',
     classe: 'Herbicida', tox: 'Categoria 4 Produto Pouco Tóxico', amb: 'Produto Perigoso ao Meio Ambiente', organico: false}),
     '2,4-D 806 RN — Rainbow Defensivos Agrícolas Ltda. · 2,4-D-dimetilamina · Herbicida · tox. 4 (pouco tóxico) · amb.: perigoso · reg. 1215');
+  // o CSV traz o "–" do Windows como caractere de controle (U+0096)
+  assertEquals(linhaProduto({registro: '1215', marcas: 'X', marcas_n: [], titular: 'Y', formulacao: '', ingrediente: 'z', classe: 'Herbicida', tox: 'Categoria 4 \u0096 Produto Pouco Tóxico', amb: 'Produto Perigoso ao Meio Ambiente', organico: false}),
+    'X — Y · z · Herbicida · tox. 4 (pouco tóxico) · amb.: perigoso · reg. 1215');
   assert.match(o.linhas.at(-1)!, /receituário agronômico/);
   assert.doesNotMatch(o.linhas.join(' '), /\d+\s*(L|mL|g|kg)\/ha/);
   assert.doesNotMatch(textoOficiais([o]), /Alfa|Zeta/);

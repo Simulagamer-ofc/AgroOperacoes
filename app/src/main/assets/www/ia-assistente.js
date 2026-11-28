@@ -1,6 +1,6 @@
 'use strict';
 /* MercaPlant — Edy, a inteligência do MercaPlant (IA Gemini pela função ia do servidor).
-   Tela "✨ Edy": a pessoa pergunta em texto (ou pelo microfone, quando o aparelho deixa) e a IA responde com os dados
+   Tela "✨ Edy": a pessoa pergunta em texto (ou pelo microfone, quando o aparelho deixa) e a IA responde (🔊 Ouvir: lida em voz alta) com os dados
    da fazenda — talhões, operações, colheitas, chuvas, estoque, máquinas, pragas, sementes, grãos e a previsão do tempo.
    O app monta um resumo só com o que a pessoa já vê no aparelho (o financeiro não vai) e manda junto com a pergunta;
    a chave da IA fica só no servidor. A IA não salva nada sozinha: quando a pessoa conta o que fez ("plantei 30 ha no T3")
@@ -193,7 +193,7 @@ function iaBolhas() {
     const diag = d ? `<div class="edy-diag conf-${esc(d.confianca)}"><span>🔍 ${esc(d.tipo)}</span><b>${esc(d.alvo)}</b><small>confiança ${esc({alta: 'alta', media: 'média', baixa: 'baixa'}[d.confianca] || d.confianca)}</small></div>` : '';
     const ofi = [...(m.oficiais || [])].sort((a, b) => Number(/^Seu estoque/.test(b.titulo || '')) - Number(/^Seu estoque/.test(a.titulo || ''))).map(o => { const est = /^Seu estoque/.test(o.titulo || ''); return `<details class="edy-oficial${est ? ' estoque' : ''}"${est ? ' open' : ''}><summary>${est ? '📦' : /^Produtos registrados/.test(o.titulo || '') ? '🏷️' : '📋'} ${esc(o.titulo)}</summary><ul>${(o.linhas || []).map(l => `<li>${esc(l)}</li>`).join('')}</ul><small>Fonte: ${iaLink(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.fonte)}</a>` : esc(o.fonte)}</small></details>`; }).join('');
     const ultima = i === iaConversa.length - 1, seg = ultima ? iaSeguintes(m) : [];
-    const rodape = m.erro ? '' : `<div class="edy-resp-acoes"><button type="button" data-act="ia-copiar" data-id="${i}" aria-label="Copiar a resposta">⧉ Copiar</button></div>${seg.length ? `<div class="edy-seguintes">${seg.map(q => `<button type="button" class="chip" data-act="ia-sug" data-id="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`;
+    const rodape = m.erro ? '' : `<div class="edy-resp-acoes"><button type="button" class="edy-ouvir${iaFala && iaFala.i === i ? ' ativo' : ''}" data-act="ia-ouvir" data-id="${i}" aria-label="${iaFala && iaFala.i === i ? 'Parar a voz' : 'Ouvir a resposta'}">${iaOuvirRotulo(i)}</button><button type="button" data-act="ia-copiar" data-id="${i}" aria-label="Copiar a resposta">⧉ Copiar</button></div>${seg.length ? `<div class="edy-seguintes">${seg.map(q => `<button type="button" class="chip" data-act="ia-sug" data-id="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`;
     return `<div class="ia-msg ia${m.erro ? ' erro' : ''}">${m.erro ? '' : iaCabecalho(m)}${diag}${m.guia ? iaFormatarGuia(m.texto) : iaFormatar(m.texto)}${ofi}${acoes ? `<div class="edy-acoes">${acoes}</div>` : ''}${fontes.length ? `<div class="ia-fontes"><span>Fontes:</span>${fontes.map(f => `<a class="${f.oficial ? 'oficial' : ''}" href="${esc(iaLink(f.url))}" target="_blank" rel="noopener noreferrer" title="${f.oficial ? 'Fonte técnica/oficial' : 'Outra fonte: confira'}">${f.oficial ? '✔ ' : ''}${esc(f.titulo)}</a>`).join('')}</div>` : ''}${rodape}</div>`;
   }).join('');
 }
@@ -356,13 +356,80 @@ async function iaDiagnosticar(texto) {
   if (parseRoute().name === 'assistente' && !document.querySelector('.modal.open')) render();
 }
 
+/* Voz do Edy: a resposta lida em voz alta pela IA de voz do Google (no servidor), um pedaço de cada vez:
+   enquanto um pedaço toca, o próximo já vem. Os áudios ficam só na memória, nesta sessão (ouvir de novo não gasta). */
+const IA_FALA_1 = 380, IA_FALA_N = 1300; // o primeiro pedaço é curto: o Edy começa a falar mais rápido
+/** Texto da resposta → pedaços para a voz (quebra nas linhas e, se a linha for comprida, nas frases). */
+function iaPartesFala(t) {
+  const partes = []; let atual = '';
+  const lim = () => partes.length ? IA_FALA_N : IA_FALA_1;
+  const por = l => { if (!l) return; if (atual && atual.length + l.length + 1 > lim()) { partes.push(atual); atual = ''; } atual = atual ? atual + '\n' + l : l; };
+  String(t || '').split('\n').map(l => l.trim()).filter(l => l && /[\p{L}\d]/u.test(l)).forEach(l => {
+    if (l.length <= lim()) por(l); else (l.match(/[^.!?;]+[.!?;]*/g) || [l]).forEach(f => por(f.trim()));
+  });
+  if (atual) partes.push(atual);
+  return partes.slice(0, 12);
+}
+let iaFala = null, iaAudio = null, iaSilencio = ''; // iaFala: {i, partes, k, estado: 'carregando' | 'tocando'}
+const iaAudios = new Map(); // pedaço → promessa do endereço do áudio
+const iaOuvirRotulo = i => iaFala && iaFala.i === i ? (iaFala.estado === 'tocando' ? '<span class="edy-onda" aria-hidden="true"><i></i><i></i><i></i></span> Parar' : '<span class="ia-roda" aria-hidden="true"></span> Preparando a voz…') : '🔊 Ouvir';
+function iaOuvirAtualizar() {
+  document.querySelectorAll('[data-act="ia-ouvir"]').forEach(b => { const i = Number(b.dataset.id), on = !!(iaFala && iaFala.i === i);
+    b.innerHTML = iaOuvirRotulo(i); b.classList.toggle('ativo', on); b.setAttribute('aria-label', on ? 'Parar a voz' : 'Ouvir a resposta'); });
+}
+function iaPararFala() {
+  const tinha = !!iaFala; iaFala = null;
+  if (iaAudio) { iaAudio.onended = iaAudio.onerror = null; try { iaAudio.pause(); } catch { /* */ } }
+  if (tinha) iaOuvirAtualizar();
+}
+/** WAV de silêncio (0,05 s): tocado no toque em Ouvir, libera o som para os pedaços que chegam depois. */
+function iaWavSilencio() {
+  const n = 1600, b = new Uint8Array(44 + n), v = new DataView(b.buffer), t = (p, s) => [...s].forEach((c, k) => { b[p + k] = c.charCodeAt(0); });
+  t(0, 'RIFF'); v.setUint32(4, 36 + n, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, n, true);
+  return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
+}
+function iaAudioParte(p) {
+  if (!iaAudios.has(p)) {
+    const pr = nvHttp('/functions/v1/ia', {method: 'POST', body: {farm_id: nv.fazenda.id, acao: 'falar', texto: p}, binario: true}).then(b => URL.createObjectURL(b));
+    pr.catch(() => iaAudios.delete(p)); iaAudios.set(p, pr);
+    if (iaAudios.size > 40) { const [k, v] = iaAudios.entries().next().value; iaAudios.delete(k); v.then(u => URL.revokeObjectURL(u), () => {}); }
+  }
+  return iaAudios.get(p);
+}
+async function iaTocarParte(f) {
+  if (iaFala !== f) return;
+  if (f.k >= f.partes.length) return iaPararFala();
+  let u;
+  try { u = await iaAudioParte(f.partes[f.k]); } catch (e) { if (iaFala === f) { iaPararFala(); showToast(e?.message || 'Não deu para gerar a voz agora.', true); } return; }
+  if (iaFala !== f) return;
+  if (f.k + 1 < f.partes.length) iaAudioParte(f.partes[f.k + 1]).catch(() => {}); // o próximo pedaço já vem enquanto este toca
+  iaAudio.onended = () => { f.k++; iaTocarParte(f); };
+  iaAudio.onerror = () => { if (iaFala === f) { iaPararFala(); showToast('Não deu para tocar o áudio.', true); } };
+  iaAudio.src = u;
+  try { await iaAudio.play(); } catch { if (iaFala === f) { iaPararFala(); showToast('O aparelho não deixou tocar o som. Toque em Ouvir de novo.', true); } return; }
+  if (iaFala === f && f.estado !== 'tocando') { f.estado = 'tocando'; iaOuvirAtualizar(); }
+}
+
 Object.assign(ACTIONS, {
   'ia-foto-tirar': i => { iaFotos.splice(Number(i), 1); const box = $('#iaFotos'); if (box) box.innerHTML = iaFotosHtml(); iaCaber(); },
   'ia-sug': q => { if (q === IA_SUG_FOTO) { if (parseRoute().name !== 'assistente') go('assistente'); return setTimeout(() => $('[data-ia-foto]')?.click(), 50); }
     if (parseRoute().name !== 'assistente') { try { sessionStorage.setItem('ia-pendente', q); } catch { /* */ } go('assistente'); } else iaPerguntar(q); },
-  'ia-limpar': () => { iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } iaGuardar(); render(); },
+  'ia-ouvir': i => {
+    const n = Number(i), m = iaConversa[n];
+    if (iaFala && iaFala.i === n) return iaPararFala(); // tocar de novo: para
+    iaPararFala();
+    if (!m || m.de !== 'ia' || m.erro) return;
+    if (!(typeof nvVinculado === 'function' && nvVinculado())) return showToast('Entre na sua conta da nuvem para ouvir o Edy.', true);
+    const partes = iaPartesFala(m.texto); if (!partes.length) return;
+    iaAudio ||= new Audio();
+    // o celular só deixa tocar som começado por um toque: este toque libera o áudio para os pedaços que chegam depois
+    iaAudio.src = iaSilencio ||= iaWavSilencio(); iaAudio.play()?.catch?.(() => {});
+    iaFala = {i: n, partes, k: 0, estado: 'carregando'}; iaOuvirAtualizar(); iaTocarParte(iaFala);
+  },
+  'ia-limpar': () => { iaPararFala(); iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } iaGuardar(); render(); },
   'ia-historico': () => iaHistLista(),
-  'ia-hist-abrir': id => { const x = iaHistLer().find(c => c.id === id); if (!x) return; iaConversa = (x.conversa || []).slice(); iaFotos = []; iaArqDiag.clear(); iaConvId = x.id;
+  'ia-hist-abrir': id => { const x = iaHistLer().find(c => c.id === id); if (!x) return; iaPararFala(); iaConversa = (x.conversa || []).slice(); iaFotos = []; iaArqDiag.clear(); iaConvId = x.id;
     try { sessionStorage.setItem('ia-conversa-id', x.id); sessionStorage.setItem('ia-conversa', JSON.stringify(iaConversa)); } catch { /* */ } closeModal(); parseRoute().name === 'assistente' ? render() : go('assistente'); },
   'ia-hist-apagar': id => { const l = iaHistLer().filter(c => c.id !== id); try { localStorage.setItem(IA_HIST, JSON.stringify(l)); } catch { /* */ }
     if (id === iaConvId) { iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } } iaHistLista(); },
