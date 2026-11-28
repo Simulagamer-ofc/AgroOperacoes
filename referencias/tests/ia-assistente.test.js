@@ -111,6 +111,8 @@ test('guia de cultivo: cada "## título" vira seção que abre e fecha (a primei
   assert.match(h, /^<p>Guia da ervilhaca\.<\/p><details class="edy-sec" open><summary>Planejamento<\/summary><ul><li>cobertura<\/li><\/ul><\/details><details class="edy-sec"><summary>Semeadura<\/summary>/);
   assert.match(h, /<b>Densidade:<\/b> 50 kg\/ha/);
   assert.equal(iaFormatarGuia('Sem títulos'), '<p>Sem títulos</p>');
+  // a IA às vezes copia a descrição da seção junto com o título: fica só o nome
+  assert.match(iaFormatarGuia('## Planejamento — finalidade (grão/semente), rotação\n- x\n## Colheita e pós-colheita — ponto de colheita\n- y'), /<summary>Planejamento<\/summary>.*<summary>Colheita e pós-colheita<\/summary>/s);
 });
 test('foto: o Edy recebe só os nomes do estoque (para conferir o registro), sem quantidades', () => {
   const c = appConversa().iaContextoFoto();

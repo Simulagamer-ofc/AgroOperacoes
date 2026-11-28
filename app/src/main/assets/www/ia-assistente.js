@@ -170,7 +170,8 @@ function iaFormatarGuia(t) {
   const partes = String(t || '').split(/^#{2,3}\s+(.+)$/m); // [intro, título, corpo, título, corpo…]
   if (partes.length < 3) return iaFormatar(t);
   let html = partes[0].trim() ? iaFormatar(partes[0]) : '';
-  for (let k = 1; k < partes.length; k += 2) html += `<details class="edy-sec"${k === 1 ? ' open' : ''}><summary>${esc(partes[k].replace(/\*\*/g, '').trim())}</summary>${iaFormatar(partes[k + 1])}</details>`;
+  // só o nome da seção no título ("## Planejamento — finalidade, rotação…" → "Planejamento")
+  for (let k = 1; k < partes.length; k += 2) html += `<details class="edy-sec"${k === 1 ? ' open' : ''}><summary>${esc(partes[k].replace(/\*\*/g, '').split(/\s+[—–-]\s+|:\s/)[0].trim())}</summary>${iaFormatar(partes[k + 1])}</details>`;
   return html;
 }
 /** Texto da IA → HTML seguro (negrito, listas e títulos). */
