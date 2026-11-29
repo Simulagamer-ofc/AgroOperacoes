@@ -4,7 +4,7 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
-`1.2.29-beta6` — **Mapa do Início como monitor da fazenda.**
+`1.2.29-beta5` — **Mapa do Início como monitor da fazenda.**
 - **Máquinas dentro do talhão certo:** o marcador fica no ponto mais "de dentro" do talhão (antes ia no canto da caixa do talhão e caía fora dele), logo abaixo do nome.
 - **Ícone e cor da operação:** plantio (broto, verde), aplicação (gota, azul), colheita (espiga, âmbar), preparo/adubação (marrom), tratamento de sementes, transporte. Anel pulsando = trabalhando agora; tracejado = programado para hoje, com o horário.
 - **"No campo agora":** faixa por cima do mapa, embaixo, com a operação, o talhão, a máquina, quem opera e o horário; tocar abre o talhão.
