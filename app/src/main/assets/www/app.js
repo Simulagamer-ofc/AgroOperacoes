@@ -298,6 +298,7 @@ function numeroBR(str) {
  * onSubmit(values) → retorna string de erro para manter aberto, ou nada para fechar.
  */
 // Campos: mais: true → ficam em “Mais opções” (recolhido); mostrarSe: [campo, valor ou lista] → só aparece quando o outro campo tem esse valor
+//   mostrarSeAlgum: [[campo, valor], [outro, valor]] → aparece quando QUALQUER uma das condições vale (ex.: placa: medidor em km OU tipo veículo)
 // Ganchos dos formulários (agil.js): FORM_PRE ajusta campos e valores antes de abrir; FORM_POS age no formulário aberto
 const FORM_PRE = [], FORM_POS = [];
 const normSug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -325,7 +326,7 @@ function openForm(cfg) {
     const sug = sugDe(f);
     return `<input ${common} type="${f.type || 'text'}" value="${esc(v)}" ${f.min != null ? `min="${f.min}"` : ''} placeholder="${esc(f.placeholder || '')}"${sug.length ? ` list="dl_${f.k}" autocomplete="off"` : ''}>${sug.length ? `<datalist id="dl_${f.k}">${sug.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
   };
-  const campo = f => `<div class="field ${f.full || f.type === 'textarea' ? 'full' : ''}"${f.mostrarSe ? ` data-se="${esc((typeof f.mostrarSe[0] === 'string' ? [f.mostrarSe] : f.mostrarSe).map(([c, v]) => c + '=' + [].concat(v).join('|')).join(';'))}"` : ''}><label for="f_${f.k}">${esc(f.label)}${f.required ? ' *' : ''}</label>${input(f)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`;
+  const campo = f => `<div class="field ${f.full || f.type === 'textarea' ? 'full' : ''}"${f.mostrarSe ? ` data-se="${esc((typeof f.mostrarSe[0] === 'string' ? [f.mostrarSe] : f.mostrarSe).map(([c, v]) => c + '=' + [].concat(v).join('|')).join(';'))}"` : ''}${f.mostrarSeAlgum ? ` data-se-ou="${esc(f.mostrarSeAlgum.map(([c, v]) => c + '=' + [].concat(v).join('|')).join(';'))}"` : ''}><label for="f_${f.k}">${esc(f.label)}${f.required ? ' *' : ''}</label>${input(f)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`;
   const mais = fields.filter(f => f.mais);
   dialog.innerHTML = `<h3>${esc(title)}</h3>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}<form novalidate><div class="form">${fields.filter(f => !f.mais).map(campo).join('')}</div>${mais.length ? `<details class="form-mais"><summary>${esc(maisRotulo)}</summary><div class="form">${mais.map(campo).join('')}</div></details>` : ''}<div class="actions"><button type="button" class="secondary" data-close>Cancelar</button><button class="primary" type="submit">${esc(submit)}</button></div></form>`;
   const form = $('form', dialog);
@@ -336,7 +337,7 @@ function openForm(cfg) {
   // Campos condicionais: escondidos (e fora da validação) enquanto a condição não vale
   // Condições: "campo=valor|valor2;outro=!valor" (todas valem; "!x" = diferente de x; campo escondido não conta)
   const vale = cond => { const [c, vs] = cond.split('='), ctl = form.elements[c]; if (!ctl || ctl.closest('.field')?.hidden) return false; return vs.split('|').some(x => x.startsWith('!') ? ctl.value !== x.slice(1) : ctl.value === x); };
-  const aplicarSe = () => { for (let i = 0; i < 3; i++) form.querySelectorAll('[data-se]').forEach(d => { const vis = d.dataset.se.split(';').every(vale); d.hidden = !vis; d.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = !vis; }); }); };
+  const aplicarSe = () => { for (let i = 0; i < 3; i++) form.querySelectorAll('[data-se],[data-se-ou]').forEach(d => { const vis = (!d.dataset.se || d.dataset.se.split(';').every(vale)) && (!d.dataset.seOu || d.dataset.seOu.split(';').some(vale)); d.hidden = !vis; d.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = !vis; }); }); };
   form.addEventListener('change', aplicarSe); aplicarSe();
   form.onsubmit = e => {
     e.preventDefault();
@@ -518,7 +519,7 @@ function machineForm(m = {}) {
       {k: 'carroceria', label: 'Carroceria / uso', type: 'select', options: CARROCERIAS, mostrarSe: ['type', 'Caminhão']},
       {k: 'model', label: 'Marca / modelo'},
       {k: 'tanqueL', label: 'Capacidade do tanque de calda (L)', type: 'number', min: 0, mostrarSe: ['type', ['Pulverizador', 'Drone de pulverização', 'Avião agrícola', 'Preparador de calda']], hint: 'Para o app calcular quantos tanques e quanto de cada produto vai por tanque.'},
-      {k: 'placa', label: 'Placa', placeholder: 'Ex.: ABC1D23', mostrarSe: ['medidor', 'km']},
+      {k: 'placa', label: 'Placa', placeholder: 'Ex.: ABC1D23', mostrarSeAlgum: [['medidor', 'km'], ['type', TIPOS_KM]]}, // caminhão revisado por horas também tem placa
       {k: 'taraKg', label: 'Tara — caminhão vazio (kg)', type: 'number', min: 0, mostrarSe: ['type', 'Caminhão'], hint: 'Peso do caminhão vazio na balança. Na moega, ao escolher este caminhão, a tara vem sozinha. Altere se trocar a carroceria.'},
       {k: 'taraEm', label: 'Data da pesagem vazia', type: 'date', mostrarSe: ['type', 'Caminhão']},
       {k: 'medidor', label: 'Medidor de uso', type: 'select', options: Object.entries(rotMed).map(([value, label]) => ({value, label})), required: true, hint: 'O app escolhe pelo tipo: veículo conta km, máquina conta horas. Pode trocar (ex.: caminhão com tomada de força revisado por horas).'},
@@ -527,8 +528,8 @@ function machineForm(m = {}) {
       {k: 'nextService', label: 'Próxima revisão em', type: 'number', min: 0, mostrarSe: ['medidor', '!nenhum'], hint: 'Vazio = leitura atual + intervalo'},
       {k: 'revMeses', label: 'Ou revisão a cada (meses)', type: 'number', min: 0, hint: 'Opcional. Vale o que vencer primeiro: o uso ou o tempo. Ex.: óleo a cada 10.000 km ou 6 meses.'},
       {k: 'state', label: 'Situação', type: 'select', options: ['Ativa', 'Inativa'], required: true},
-      {k: 'docLicenciamento', label: 'Licenciamento (CRLV) vence em', type: 'date', mostrarSe: ['medidor', 'km'], mais: true},
-      {k: 'docIpva', label: 'IPVA vence em', type: 'date', mostrarSe: ['medidor', 'km'], mais: true},
+      {k: 'docLicenciamento', label: 'Licenciamento (CRLV) vence em', type: 'date', mostrarSeAlgum: [['medidor', 'km'], ['type', TIPOS_KM]], mais: true},
+      {k: 'docIpva', label: 'IPVA vence em', type: 'date', mostrarSeAlgum: [['medidor', 'km'], ['type', TIPOS_KM]], mais: true},
       {k: 'docSeguro', label: 'Seguro vence em', type: 'date', mais: true},
       {k: 'docTacografo', label: 'Aferição do tacógrafo vence em', type: 'date', mostrarSe: ['type', ['Caminhão', 'Van/Ônibus']], mais: true, hint: 'O app avisa 30 dias antes de cada vencimento.'}
     ],
@@ -547,7 +548,7 @@ function machineForm(m = {}) {
         const c = pedirConfirmacao(`tara|${m.id}|${v.carroceria}`, `Você trocou a carroceria: confira a tara do caminhão vazio (hoje ${n0(taraAntes)} kg). Se não mudou, salve de novo.`); if (c) return c; }
       if (v.type === 'Caminhão' && tara.kg > 0 && !v.placa) return 'Informe a placa do caminhão para guardar a tara';
       if (v.type === 'Caminhão' && tara.kg > 0 && tara.em > today()) return 'A data da pesagem vazia não pode ser no futuro';
-      if (v.medidor !== 'km') { v.placa = ''; v.docLicenciamento = ''; v.docIpva = ''; }
+      if (v.medidor !== 'km' && !TIPOS_KM.includes(v.type)) { v.placa = ''; v.docLicenciamento = ''; v.docIpva = ''; } // placa: veículo de estrada (mesmo revisado por horas) ou medidor em km
       const idM = m.id || uid();
       upsert('machines', {...m, ...v, id: idM});
       if (v.type === 'Caminhão' && tara.kg > 0 && typeof taraDaMaquina === 'function') taraDaMaquina({...v, id: idM}, tara);
