@@ -140,3 +140,27 @@ test('voz: botão Ouvir em cada resposta do Edy (não nos erros nem nas mensagen
   assert.equal((h.match(/data-act="ia-ouvir"/g) || []).length, 1);
   assert.match(h, /data-act="ia-ouvir" data-id="1"[^>]*>🔊 Ouvir/);
 });
+test('voz: guarda só o áudio da última resposta, por 24 horas (ouvir de novo não pede ao servidor)', async () => {
+  const pedidos = [], relogios = [];
+  const ctx = vm.createContext({Math, Date, JSON, Number, String, Array, Object, Set, Map, Promise, Infinity, console, db: base(), VIEWS: {}, TITLES: {}, ACTIONS: {},
+    sessionStorage: {getItem: () => null, setItem() {}, removeItem() {}}, localStorage: {setItem() {}}, safeStorage: {get: () => null, set() {}},
+    nv: {fazenda: {id: 'faz-1'}}, window: {}, today: () => '2026-11-27', esc: x => String(x),
+    setTimeout: (fn, ms) => { relogios.push(ms); return relogios.length; }, clearTimeout() {},
+    nvHttp: async (_u, o) => { pedidos.push(o.body.texto); return {arrayBuffer: async () => new ArrayBuffer(8)}; }});
+  vm.runInContext(fs.readFileSync(path.join(www, 'ia-assistente.js'), 'utf8') + `
+    iaSom = {decodeAudioData: (ab, ok) => ok({duration: 1, bytes: ab.byteLength})};
+    this.f = {iaVozDa, iaAudioParte, iaVozApagar, guardada: () => iaVozGuardada, IA_VOZ_GUARDA};`, ctx);
+  const {iaVozDa, iaAudioParte, iaVozApagar, guardada, IA_VOZ_GUARDA} = ctx.f, t0 = Date.parse('2026-11-29T12:00:00Z');
+  assert.equal(IA_VOZ_GUARDA, 24 * 3600e3);
+  let g = iaVozDa('Resposta A', t0);
+  assert.equal((await iaAudioParte(g, 'pedaço 1')).bytes, 8);
+  g = iaVozDa('Resposta A', t0 + 3600e3); await iaAudioParte(g, 'pedaço 1'); // ouvir de novo: do guardado (e decodifica de novo, inteiro)
+  assert.equal((await iaAudioParte(g, 'pedaço 1')).bytes, 8);
+  assert.deepEqual(pedidos, ['pedaço 1']);
+  assert.equal(relogios.at(-1), 24 * 3600e3, 'apaga sozinho 24 horas depois do último uso');
+  g = iaVozDa('Resposta B', t0 + 7200e3); await iaAudioParte(g, 'pedaço 1'); // outra resposta: o áudio da A sai
+  assert.equal(guardada().texto, 'Resposta B'); assert.equal(pedidos.length, 2);
+  g = iaVozDa('Resposta B', t0 + 7200e3 + IA_VOZ_GUARDA + 1); await iaAudioParte(g, 'pedaço 1'); // passou de 24 horas: pede de novo
+  assert.equal(pedidos.length, 3);
+  iaVozApagar(); assert.equal(guardada(), null);
+});

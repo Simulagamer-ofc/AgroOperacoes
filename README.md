@@ -4,6 +4,11 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta6` — **Limpezas automáticas e publicação mais estável.**
+- **Voz do Edy mais leve:** guarda só o áudio da última resposta ouvida, no formato compacto, por 24 horas (ouvir de novo continua na hora e sem gastar). Ao ouvir outra resposta, começar nova conversa ou passar 24 horas, o áudio guardado é apagado. Antes guardava até 60 pedaços já decodificados, que podiam ocupar centenas de MB numa sessão longa.
+- **Histórico do agendador:** limpeza automática todo dia às 3h, apagando o que tem mais de 7 dias (crescia ~1 MB por dia).
+- **Publicação do site:** se o GitHub não achar o pacote na hora, espera 30 s e tenta de novo sozinha.
+
 `1.2.29-beta5` — **Mapa do Início como monitor da fazenda.**
 - **Máquinas dentro do talhão certo:** o marcador fica no ponto mais "de dentro" do talhão (antes ia no canto da caixa do talhão e caía fora dele), logo abaixo do nome.
 - **Ícone e cor da operação:** plantio (broto, verde), aplicação (gota, azul), colheita (espiga, âmbar), preparo/adubação (marrom), tratamento de sementes, transporte. Anel pulsando = trabalhando agora; tracejado = programado para hoje, com o horário.
