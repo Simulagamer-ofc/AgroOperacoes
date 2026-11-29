@@ -116,7 +116,9 @@ function iniTelaCheia(on) {
 
 function iniCentralizar(animar) {
   const m = iniMapa; if (!m) return;
-  if (m.limites?.isValid?.()) m.mapa.fitBounds(m.limites, {padding: [28, 28], maxZoom: 17, animate: !!animar});
+  // a faixa "No campo agora" fica por cima do mapa, embaixo: deixa espaço para ela não cobrir os talhões
+  const faixa = !m.el.classList.contains('cheio') && document.querySelector('.i2-faz-desenho .i2-nocampo') ? 40 : 0;
+  if (m.limites?.isValid?.()) m.mapa.fitBounds(m.limites, {paddingTopLeft: [24, 24], paddingBottomRight: [44, 24 + faixa], maxZoom: 17, animate: !!animar});
   else if (m.centro) m.mapa.setView(m.centro, m.zoom, {animate: !!animar});
 }
 
@@ -156,25 +158,30 @@ function iniDesenharFazenda(fs, modo) {
   const lim = L.latLngBounds([]);
   comC.forEach(f => {
     const inf = i2InfoTalhao(f), pt = i2Pintura(f, inf, modo), sel = i2TalSel === f.id;
-    const borda = sel || pt.muda ? '#ffffff' : pt.borda || (pt.cor === '#ffffff' ? 'rgba(255,255,255,.85)' : pt.cor);
-    const pol = L.polygon(f.contorno.pontos, {color: borda, weight: sel || pt.muda ? 4 : pt.larg || 2.5, fillColor: pt.cor, fillOpacity: pt.op,
-      dashArray: pt.tracejado ? '8 5' : null, lineJoin: 'round', className: `ini-tal ${pt.pulsa ? 'pulsa' : ''} ${sel ? 'sel' : ''}`}).addTo(m.grupo);
+    const borda = sel || pt.muda ? '#ffffff' : pt.borda || (pt.cor === '#ffffff' ? 'rgba(255,255,255,.9)' : pt.cor), larg = sel || pt.muda ? 3 : pt.larg || 1.6;
+    // Contorno nítido: linha fina por cima de uma sombra escura (aparece em qualquer imagem de satélite); sem simplificar o desenho
+    L.polygon(f.contorno.pontos, {color: 'rgba(0,0,0,.5)', weight: larg + 2.2, fill: false, interactive: false, smoothFactor: .3, lineJoin: 'round', className: 'ini-tal-sombra'}).addTo(m.grupo);
+    const pol = L.polygon(f.contorno.pontos, {color: borda, weight: larg, fillColor: pt.cor, fillOpacity: pt.op, smoothFactor: .3,
+      dashArray: pt.tracejado ? '7 5' : null, lineJoin: 'round', className: `ini-tal ${pt.pulsa ? 'pulsa' : ''} ${sel ? 'sel' : ''}`}).addTo(m.grupo);
     pol.on('click', ev => { L.DomEvent.stop(ev); iniTocarTalhao(f, pt, pol); });
     const b = pol.getBounds(); lim.extend(b);
-    L.marker(b.getCenter(), {interactive: false, icon: L.divIcon({className: 'ini-tal-rot', iconSize: [0, 0],
-      html: `<span><b>${esc(i2Curto(f.name))}</b>${pt.txt ? `<small>${esc(String(pt.txt).slice(0, 22))}</small>` : ''}</span>`})}).addTo(m.grupo);
-    // Máquina trabalhando (ou programada para hoje) no talhão, com quem opera
-    const o = inf.andamento || inf.progHoje;
-    if (o?.machineId) {
-      const quem = typeof pvResp === 'function' ? pvResp(o) : '', rot = machineName(o.machineId) + (quem ? ' • ' + quem : '');
-      L.marker(b.getNorthEast(), {interactive: false, icon: L.divIcon({className: 'ini-maq-l', iconSize: [0, 0],
-        html: `<span class="ini-maq ${o.status === 'Em andamento' ? 'ag' : ''}"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${(window.ICONES_MENU?.maquinas || [])[1] || ''}</svg></i><b>${esc(rot)}</b></span>`})}).addTo(m.grupo);
+    // Nome e máquina no ponto mais "de dentro" do talhão (o centro da caixa cai fora em talhão em "L")
+    const dentro = i2PontoDentro(f.contorno.pontos) || b.getCenter();
+    const o = inf.andamento || inf.progHoje, comMaq = !!o?.machineId;
+    L.marker(dentro, {interactive: false, icon: L.divIcon({className: 'ini-tal-rot', iconSize: [0, 0],
+      html: `<span class="${comMaq ? 'com-maq' : ''}"><b>${esc(i2Curto(f.name))}</b>${pt.txt && !comMaq ? `<small>${esc(String(pt.txt).slice(0, 22))}</small>` : ''}</span>`})}).addTo(m.grupo);
+    // Máquina trabalhando (ou programada para hoje): ícone e cor da operação, logo abaixo do nome, dentro do talhão.
+    // No mapa só o ícone e o nome da operação; máquina, operador e horário ficam na faixa "No campo agora", embaixo do mapa.
+    if (comMaq) {
+      const ag = o.status === 'Em andamento';
+      L.marker(dentro, {interactive: false, icon: L.divIcon({className: 'ini-maq-l', iconSize: [0, 0],
+        html: `<span class="ini-maq2 ${ag ? 'ag' : 'prog'}" style="--cor:${ag ? pvCorOp(o.type) : '#56626d'}"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${pvGlifo(pvIconeOp(o.type))}</svg></i><b>${esc(ag ? o.type : `${o.type} ${o.time || 'hoje'}`)}</b></span>`})}).addTo(m.grupo);
     }
   });
   const sede = typeof localDaFazenda === 'function' ? localDaFazenda() : null;
   if (sede && Number.isFinite(sede.lat)) {
     L.marker([sede.lat, sede.lon], {interactive: false, icon: L.divIcon({className: 'ini-sede-l', iconSize: [0, 0],
-      html: '<span class="ini-sede"><i><svg width="16" height="16" viewBox="-9 -9 18 18"><path d="M0-7 8 0v7h-16V0z" fill="#1f7a3f"/></svg></i><b>Sede</b></span>'})}).addTo(m.grupo);
+      html: '<span class="ini-sede" title="Sede"><i><svg width="16" height="16" viewBox="-9 -9 18 18" aria-label="Sede"><path d="M0-7 8 0v7h-16V0z" fill="#1f7a3f"/></svg></i></span>'})}).addTo(m.grupo); // só a casinha: o nome "Sede" cobria o nome do talhão
     lim.extend([sede.lat, sede.lon]);
   }
   m.limites = lim; m.centro = null;

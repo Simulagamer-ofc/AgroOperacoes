@@ -2043,7 +2043,7 @@ body:has(.i2) .app.nx-home .content{max-width:none}
 .i2-faz-modos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .i2-faz-modos button{border:1.5px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:6px 14px;font-weight:700;font-size:.82rem;min-height:0;cursor:pointer}
 .i2-faz-modos button.on{background:#1f7a3f;border-color:#1f7a3f;color:#fff}
-.i2-faz-desenho{position:relative;border-radius:14px;overflow:hidden;height:380px;background:#25391f}
+.i2-faz-desenho{position:relative;border-radius:14px;overflow:hidden;height:460px;background:#25391f}
 .i2-faz-mapa{width:100%;height:100%;display:block}
 .i2-faz-cred{position:absolute;right:8px;bottom:6px;font-size:.62rem;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000}
 .i2-tal{cursor:pointer}.i2-tal:hover polygon{fill-opacity:.7}
@@ -2074,8 +2074,8 @@ body:has(.i2) .app.nx-home .content{max-width:none}
 .i2-faz.sem-mapa .i2-faz-corpo{grid-template-columns:minmax(0,1fr) 340px}
 .i2-faz-semmapa{display:flex;align-items:center;gap:14px;border:1.5px dashed var(--line);border-radius:14px;padding:18px}
 .i2-faz-semmapa strong{display:block}.i2-faz-semmapa small{color:var(--muted)}
-@media(max-width:1199px){.i2-faz-corpo,.i2-faz.sem-mapa .i2-faz-corpo{grid-template-columns:1fr}.i2-faz-desenho{height:340px}}
-@media(max-width:760px){.i2-faz-desenho{height:280px;margin:0 -4px}.i2-faz-modos{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.i2-faz-modos button{flex:0 0 auto}.i2-faz-num{font-size:.78rem;gap:4px 12px}.i2-pt-l{grid-template-columns:104px minmax(0,1fr)}.i2-faz-semmapa{flex-wrap:wrap}}
+@media(max-width:1199px){.i2-faz-corpo,.i2-faz.sem-mapa .i2-faz-corpo{grid-template-columns:1fr}.i2-faz-desenho{height:420px}}
+@media(max-width:760px){.i2-faz-desenho{height:max(340px,52vh);margin:0 -4px}.i2-faz-modos{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.i2-faz-modos button{flex:0 0 auto}.i2-faz-num{font-size:.78rem;gap:4px 12px}.i2-pt-l{grid-template-columns:104px minmax(0,1fr)}.i2-faz-semmapa{flex-wrap:wrap}}
 .i2{grid-template-columns:minmax(0,1fr)}.i2>*{min-width:0}
 .i2-faz-corpo>*{min-width:0}
 @media(max-width:760px){.i2-tal-nome{font-size:19px}.i2-tal-txt{font-size:14px}.i2-maq-txt{font-size:13px}}
@@ -2177,14 +2177,35 @@ body:has(.i2) .app.nx-home .content{max-width:none}
 .ini-mb:active{transform:scale(.95)}
 .i2-faz-desenho .i2-faz-modos,.i2-faz-modos{position:relative;z-index:1}
 .ini-tal{transition:fill-opacity .2s}
-.ini-tal.pulsa{animation:iniPulsa 1.6s ease-in-out infinite}
-@keyframes iniPulsa{50%{stroke-opacity:.35}}
+.ini-tal.pulsa{animation:iniPulsa 1.8s ease-in-out infinite}
+@keyframes iniPulsa{0%,100%{filter:drop-shadow(0 0 2px rgba(57,255,136,.9))}50%{filter:drop-shadow(0 0 7px rgba(57,255,136,.95))}}
 @media(prefers-reduced-motion:reduce){.ini-tal.pulsa{animation:none}}
 .ini-tal-rot span{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap;pointer-events:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.9)}
 .ini-tal-rot b{font-size:.82rem;font-weight:800}.ini-tal-rot small{font-size:.72rem;font-weight:600}
 .ini-mapa-l.longe .ini-tal-rot small{display:none}
 .ini-mapa-l.longe .ini-tal-rot b{font-size:.7rem}
 .ini-maq{position:absolute;transform:translate(-100%,0);display:flex;align-items:center;gap:6px;white-space:nowrap}
+/* Máquina no talhão: ícone e cor da operação (plantio, aplicação, colheita…), logo abaixo do nome; anel pulsando = trabalhando agora */
+.ini-tal-rot span.com-maq{transform:translate(-50%,-135%)}
+.ini-maq2{position:absolute;transform:translate(-50%,-4px);display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap;pointer-events:none}
+.ini-maq2 i{position:relative;width:32px;height:32px;border-radius:50%;background:var(--cor);border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.ini-maq2.ag i::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--cor);animation:iniMaqPulso 1.8s ease-out infinite}
+.ini-maq2.prog i{border-style:dashed}
+@keyframes iniMaqPulso{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.ini-maq2 b{background:rgba(12,24,32,.82);color:#fff;font-size:.68rem;font-weight:800;line-height:1.2;padding:2px 7px;border-radius:7px;box-shadow:inset 0 -2px 0 var(--cor)}
+/* Faixa "No campo agora" por cima do mapa, embaixo (o mapa fica com a altura toda) */
+.i2-nocampo{position:absolute;left:8px;right:62px;bottom:22px;z-index:1001;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
+.i2-nocampo::-webkit-scrollbar{display:none}
+.i2-nc{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:0;height:auto;padding:5px 11px 5px 5px;border-radius:12px;border:0;border-left:3px solid var(--cor);background:rgba(10,24,34,.86);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.i2-nc i{position:relative;width:28px;height:28px;border-radius:50%;background:var(--cor);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.i2-nc.ag i::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--cor);animation:iniMaqPulso 1.8s ease-out infinite}
+.i2-nc.prog i{opacity:.8}
+.i2-nc b{display:block;font-size:.8rem;font-weight:800}.i2-nc b em{font-style:normal;font-weight:700;color:#bfe3d0;margin-left:2px}
+.i2-nc small{display:block;font-size:.7rem;color:#c9d7de;white-space:nowrap}
+.ini-mapa-l.cheio~.i2-nocampo{display:none}
+@media(prefers-reduced-motion:reduce){.i2-nc.ag i::after{animation:none;opacity:.6}}
+.ini-mapa-l.longe .ini-maq2 b{display:none}
+@media(prefers-reduced-motion:reduce){.ini-maq2.ag i::after{animation:none;opacity:.6}.ini-tal.pulsa{animation:none;filter:drop-shadow(0 0 4px rgba(57,255,136,.9))}}
 .ini-maq i{width:30px;height:30px;border-radius:50%;background:#3c4a57;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .ini-maq.ag i{background:#1f6fd1}
 .ini-maq b{background:rgba(15,30,40,.82);color:#fff;font-size:.74rem;padding:3px 9px;border-radius:999px;order:-1}

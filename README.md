@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta5` — **Mapa do Início como monitor da fazenda.**
+- **Máquinas dentro do talhão certo:** o marcador fica no ponto mais "de dentro" do talhão (antes ia no canto da caixa do talhão e caía fora dele), logo abaixo do nome.
+- **Ícone e cor da operação:** plantio (broto, verde), aplicação (gota, azul), colheita (espiga, âmbar), preparo/adubação (marrom), tratamento de sementes, transporte. Anel pulsando = trabalhando agora; tracejado = programado para hoje, com o horário.
+- **"No campo agora":** faixa por cima do mapa, embaixo, com a operação, o talhão, a máquina, quem opera e o horário; tocar abre o talhão.
+- **Contornos nítidos:** linha fina com uma sombra escura por baixo (aparece em qualquer imagem), sem simplificar o desenho; quem trabalha agora ganha brilho em vez de borda grossa.
+- **Mapa maior:** no celular o mapa ocupa o espaço que sobra até o menu (mínimo 320 px) e acompanha quando o clima e o alerta chegam depois; no computador, 460 px. A casinha da sede não cobre mais o nome do talhão.
+
 `1.2.29-beta4` — **Placa do caminhão aparece no cadastro, mesmo com horímetro.**
 - No cadastro da máquina, a placa só aparecia com o medidor em km. Caminhão revisado por horas mostrava a tara, mas não a placa — e a tara precisa da placa para ser guardada ("Informe a placa do caminhão…"), sem ter onde preencher.
 - Agora placa, licenciamento (CRLV) e IPVA aparecem para caminhão, caminhonete, carro, moto e van/ônibus, com qualquer medidor (e para qualquer máquina com medidor em km).

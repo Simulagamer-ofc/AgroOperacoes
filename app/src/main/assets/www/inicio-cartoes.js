@@ -111,10 +111,17 @@ VIEWS.inicio = () => {
     ${i2Cabecalho()}${corpo}
     <button type="button" class="ini-perso" data-act="ini-perso">${iconeLinha('mais', 18)} Personalizar a tela inicial</button></div>`;
 };
-VIEWS.inicio.after = (...a) => { iniDepoisBase?.(...a); iniLerConta(); iniCaber(); setTimeout(iniCaber, 400); };
+let iniCaberObs = null;
+VIEWS.inicio.after = (...a) => {
+  iniDepoisBase?.(...a); iniLerConta(); iniCaber(); setTimeout(iniCaber, 400);
+  // o clima, o alerta e os botões acima do mapa mudam de altura depois (previsão e alerta chegam da internet): o mapa acompanha
+  iniCaberObs?.disconnect(); const tela = document.querySelector('.ini-cabe');
+  if (tela && typeof ResizeObserver === 'function') { iniCaberObs = new ResizeObserver(() => requestAnimationFrame(iniCaber)); [...tela.children].forEach(c => { if (!c.querySelector('.i2-faz-desenho')) iniCaberObs.observe(c); }); tela.querySelectorAll('.ini-u-clima, .i2-tit, .i2-faz-modos, .i2-faz-leg').forEach(c => iniCaberObs.observe(c)); }
+};
 
 // ---------- Celular: tela inicial inteira, sem rolar ----------
-// O mapa fica com a altura que sobra entre o topo e o menu de baixo (mínimo 220 px). No computador e no tablet, como antes.
+// O mapa fica com a altura que sobra entre o topo e o menu de baixo (mínimo 320 px). No computador e no tablet, como antes.
+// Refaz a conta quando o que está acima muda de tamanho (o alerta do tempo e a previsão chegam depois de a tela abrir).
 let iniCaberAjustando = false;
 function iniCaber() {
   const tela = document.querySelector('.ini-cabe'), des = tela?.querySelector('.i2-faz-desenho'); if (!des || iniCaberAjustando) return;
@@ -123,12 +130,12 @@ function iniCaber() {
   const nav = document.querySelector('.mobile-nav'), baixo = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0;
   const topo = tela.getBoundingClientRect().top + scrollY, atual = des.getBoundingClientRect().height;
   const resto = tela.scrollHeight - atual + 10; // tudo menos o mapa (+ folga)
-  const h = Math.max(220, Math.floor(alto - topo - baixo - resto));
+  const h = Math.max(320, Math.floor(alto - topo - baixo - resto));
   if (Math.abs(h - atual) < 2) return;
   des.style.height = h + 'px';
   // Ainda sobrou rolagem (margens do layout): tira a diferença do mapa
   const sobra = document.documentElement.scrollHeight - alto;
-  if (sobra > 0 && h - sobra >= 220) des.style.height = (h - sobra) + 'px';
+  if (sobra > 0 && h - sobra >= 320) des.style.height = (h - sobra) + 'px';
   iniCaberAjustando = true; dispatchEvent(new Event('resize')); iniCaberAjustando = false; // o mapa (Leaflet) se ajusta ao tamanho novo
 }
 addEventListener('resize', () => { if (!iniCaberAjustando) iniCaber(); });
