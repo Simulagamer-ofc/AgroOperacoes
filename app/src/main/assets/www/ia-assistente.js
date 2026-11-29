@@ -360,7 +360,8 @@ async function iaDiagnosticar(texto) {
    (o 1º é curto para começar logo; cada um fica pronto antes de o anterior acabar), pedidos 2 de cada vez.
    Toca pelo áudio da página (Web Audio): o toque em Ouvir liga o som e os pedaços seguintes entram em sequência,
    colados, sem outro toque (no app, o Android só deixa começar som com um toque).
-   Os áudios ficam só na memória, nesta sessão: ouvir de novo não gasta. */
+   Guarda só o áudio da última resposta ouvida (no formato compacto, na memória) por 24 horas: ouvir de novo é na hora e não
+   gasta. Ao ouvir outra resposta, começar uma nova conversa ou passar 24 horas, o áudio guardado é apagado. */
 const IA_FALA_TAM = [140, 450, 900, 1300];
 /** Texto da resposta → pedaços para a voz (quebra nas linhas e, se a linha for comprida, nas frases). */
 function iaPartesFala(t) {
@@ -374,7 +375,17 @@ function iaPartesFala(t) {
   return partes.slice(0, 14);
 }
 let iaFala = null, iaSom = null; // iaFala: {i, partes, k, estado: 'carregando' | 'tocando', sons: [], pedidos, prontos, fim}; iaSom: o AudioContext
-const iaAudios = new Map(); // pedaço → promessa do áudio já decodificado
+const IA_VOZ_GUARDA = 24 * 3600e3; // por quanto tempo o áudio da última resposta fica guardado
+let iaVozGuardada = null, iaVozRelogio = 0; // {texto, bytes: Map(pedaço → promessa do WAV), ate}
+/** Áudio guardado da resposta (só a última ouvida); outra resposta ou passadas 24 horas: começa do zero. */
+function iaVozDa(texto, agora = Date.now()) {
+  if (iaVozGuardada && (iaVozGuardada.texto !== texto || agora > iaVozGuardada.ate)) iaVozGuardada = null;
+  iaVozGuardada ||= {texto, bytes: new Map(), ate: 0};
+  iaVozGuardada.ate = agora + IA_VOZ_GUARDA;
+  clearTimeout(iaVozRelogio); iaVozRelogio = setTimeout(iaVozApagar, IA_VOZ_GUARDA);
+  return iaVozGuardada;
+}
+function iaVozApagar() { iaVozGuardada = null; clearTimeout(iaVozRelogio); }
 const iaOuvirRotulo = i => iaFala && iaFala.i === i ? (iaFala.estado === 'tocando' ? '<span class="edy-onda" aria-hidden="true"><i></i><i></i><i></i></span> Parar' : '<span class="ia-roda" aria-hidden="true"></span> Preparando a voz…') : '🔊 Ouvir';
 function iaOuvirAtualizar() {
   document.querySelectorAll('[data-act="ia-ouvir"]').forEach(b => { const i = Number(b.dataset.id), on = !!(iaFala && iaFala.i === i);
@@ -394,20 +405,20 @@ function iaSomLigar() {
     return iaSom;
   } catch { return null; }
 }
-function iaAudioParte(p) {
-  if (!iaAudios.has(p)) {
-    const pr = nvHttp('/functions/v1/ia', {method: 'POST', body: {farm_id: nv.fazenda.id, acao: 'falar', texto: p}, binario: true})
-      .then(b => b.arrayBuffer()).then(ab => new Promise((ok, falha) => { const r = iaSom.decodeAudioData(ab, ok, falha); if (r && r.then) r.then(ok, falha); }));
-    pr.catch(() => iaAudios.delete(p)); iaAudios.set(p, pr);
-    if (iaAudios.size > 60) iaAudios.delete(iaAudios.keys().next().value);
+/** Áudio de um pedaço, pronto para tocar: o WAV vem do servidor (ou do guardado) e é decodificado só na hora de tocar. */
+function iaAudioParte(g, p) {
+  if (!g.bytes.has(p)) {
+    const pr = nvHttp('/functions/v1/ia', {method: 'POST', body: {farm_id: nv.fazenda.id, acao: 'falar', texto: p}, binario: true}).then(b => b.arrayBuffer());
+    pr.catch(() => g.bytes.delete(p)); g.bytes.set(p, pr);
   }
-  return iaAudios.get(p);
+  // a decodificação consome o buffer: decodifica uma cópia e o guardado continua inteiro
+  return g.bytes.get(p).then(ab => new Promise((ok, falha) => { const r = iaSom.decodeAudioData(ab.slice(0), ok, falha); if (r && r.then) r.then(ok, falha); }));
 }
 /** Pede os pedaços na ordem, até 2 ao mesmo tempo. */
 function iaPedirPartes(f) {
   while (f.pedidos < f.partes.length && f.pedidos - f.prontos < 2) {
     const j = f.pedidos++;
-    f.audios[j] = iaAudioParte(f.partes[j]);
+    f.audios[j] = iaAudioParte(f.voz, f.partes[j]);
     f.audios[j].then(() => {}, () => {}).then(() => { f.prontos++; if (iaFala === f) iaPedirPartes(f); });
   }
 }
@@ -438,10 +449,10 @@ Object.assign(ACTIONS, {
     const partes = iaPartesFala(m.texto); if (!partes.length) return;
     // o celular só deixa começar som com um toque: este toque liga o som da página para todos os pedaços
     if (!iaSomLigar()) return showToast('Este aparelho não consegue tocar a voz do Edy.', true);
-    iaFala = {i: n, partes, k: 0, estado: 'carregando', sons: [], audios: [], pedidos: 0, prontos: 0, fim: 0};
+    iaFala = {i: n, partes, k: 0, estado: 'carregando', sons: [], audios: [], pedidos: 0, prontos: 0, fim: 0, voz: iaVozDa(m.texto)};
     iaOuvirAtualizar(); iaPedirPartes(iaFala); iaTocarParte(iaFala);
   },
-  'ia-limpar': () => { iaPararFala(); iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } iaGuardar(); render(); },
+  'ia-limpar': () => { iaPararFala(); iaVozApagar(); iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } iaGuardar(); render(); },
   'ia-historico': () => iaHistLista(),
   'ia-hist-abrir': id => { const x = iaHistLer().find(c => c.id === id); if (!x) return; iaPararFala(); iaConversa = (x.conversa || []).slice(); iaFotos = []; iaArqDiag.clear(); iaConvId = x.id;
     try { sessionStorage.setItem('ia-conversa-id', x.id); sessionStorage.setItem('ia-conversa', JSON.stringify(iaConversa)); } catch { /* */ } closeModal(); parseRoute().name === 'assistente' ? render() : go('assistente'); },
