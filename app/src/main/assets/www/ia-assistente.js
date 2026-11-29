@@ -356,59 +356,73 @@ async function iaDiagnosticar(texto) {
   if (parseRoute().name === 'assistente' && !document.querySelector('.modal.open')) render();
 }
 
-/* Voz do Edy: a resposta lida em voz alta pela IA de voz do Google (no servidor), um pedaço de cada vez:
-   enquanto um pedaço toca, o próximo já vem. Os áudios ficam só na memória, nesta sessão (ouvir de novo não gasta). */
-const IA_FALA_1 = 380, IA_FALA_N = 1300; // o primeiro pedaço é curto: o Edy começa a falar mais rápido
+/* Voz do Edy: a resposta lida em voz alta pela IA de voz do Google (no servidor), em pedaços que crescem
+   (o 1º é curto para começar logo; cada um fica pronto antes de o anterior acabar), pedidos 2 de cada vez.
+   Toca pelo áudio da página (Web Audio): o toque em Ouvir liga o som e os pedaços seguintes entram em sequência,
+   colados, sem outro toque (no app, o Android só deixa começar som com um toque).
+   Os áudios ficam só na memória, nesta sessão: ouvir de novo não gasta. */
+const IA_FALA_TAM = [140, 450, 900, 1300];
 /** Texto da resposta → pedaços para a voz (quebra nas linhas e, se a linha for comprida, nas frases). */
 function iaPartesFala(t) {
   const partes = []; let atual = '';
-  const lim = () => partes.length ? IA_FALA_N : IA_FALA_1;
+  const lim = () => IA_FALA_TAM[Math.min(partes.length, IA_FALA_TAM.length - 1)];
   const por = l => { if (!l) return; if (atual && atual.length + l.length + 1 > lim()) { partes.push(atual); atual = ''; } atual = atual ? atual + '\n' + l : l; };
   String(t || '').split('\n').map(l => l.trim()).filter(l => l && /[\p{L}\d]/u.test(l)).forEach(l => {
     if (l.length <= lim()) por(l); else (l.match(/[^.!?;]+[.!?;]*/g) || [l]).forEach(f => por(f.trim()));
   });
   if (atual) partes.push(atual);
-  return partes.slice(0, 12);
+  return partes.slice(0, 14);
 }
-let iaFala = null, iaAudio = null, iaSilencio = ''; // iaFala: {i, partes, k, estado: 'carregando' | 'tocando'}
-const iaAudios = new Map(); // pedaço → promessa do endereço do áudio
+let iaFala = null, iaSom = null; // iaFala: {i, partes, k, estado: 'carregando' | 'tocando', sons: [], pedidos, prontos, fim}; iaSom: o AudioContext
+const iaAudios = new Map(); // pedaço → promessa do áudio já decodificado
 const iaOuvirRotulo = i => iaFala && iaFala.i === i ? (iaFala.estado === 'tocando' ? '<span class="edy-onda" aria-hidden="true"><i></i><i></i><i></i></span> Parar' : '<span class="ia-roda" aria-hidden="true"></span> Preparando a voz…') : '🔊 Ouvir';
 function iaOuvirAtualizar() {
   document.querySelectorAll('[data-act="ia-ouvir"]').forEach(b => { const i = Number(b.dataset.id), on = !!(iaFala && iaFala.i === i);
     b.innerHTML = iaOuvirRotulo(i); b.classList.toggle('ativo', on); b.setAttribute('aria-label', on ? 'Parar a voz' : 'Ouvir a resposta'); });
 }
 function iaPararFala() {
-  const tinha = !!iaFala; iaFala = null;
-  if (iaAudio) { iaAudio.onended = iaAudio.onerror = null; try { iaAudio.pause(); } catch { /* */ } }
-  if (tinha) iaOuvirAtualizar();
+  const f = iaFala; iaFala = null;
+  if (f) { (f.sons || []).forEach(s => { s.onended = null; try { s.stop(); } catch { /* já parou */ } }); iaOuvirAtualizar(); }
 }
-/** WAV de silêncio (0,05 s): tocado no toque em Ouvir, libera o som para os pedaços que chegam depois. */
-function iaWavSilencio() {
-  const n = 1600, b = new Uint8Array(44 + n), v = new DataView(b.buffer), t = (p, s) => [...s].forEach((c, k) => { b[p + k] = c.charCodeAt(0); });
-  t(0, 'RIFF'); v.setUint32(4, 36 + n, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, n, true);
-  return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
+/** Liga o som da página (chamar dentro do toque). null se o aparelho não tiver Web Audio. */
+function iaSomLigar() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  try {
+    iaSom ||= new AC();
+    if (iaSom.state !== 'running') iaSom.resume()?.catch?.(() => {});
+    const s = iaSom.createBufferSource(); s.buffer = iaSom.createBuffer(1, 1, 22050); s.connect(iaSom.destination); s.start(0); // um instante de silêncio, no toque
+    return iaSom;
+  } catch { return null; }
 }
 function iaAudioParte(p) {
   if (!iaAudios.has(p)) {
-    const pr = nvHttp('/functions/v1/ia', {method: 'POST', body: {farm_id: nv.fazenda.id, acao: 'falar', texto: p}, binario: true}).then(b => URL.createObjectURL(b));
+    const pr = nvHttp('/functions/v1/ia', {method: 'POST', body: {farm_id: nv.fazenda.id, acao: 'falar', texto: p}, binario: true})
+      .then(b => b.arrayBuffer()).then(ab => new Promise((ok, falha) => { const r = iaSom.decodeAudioData(ab, ok, falha); if (r && r.then) r.then(ok, falha); }));
     pr.catch(() => iaAudios.delete(p)); iaAudios.set(p, pr);
-    if (iaAudios.size > 40) { const [k, v] = iaAudios.entries().next().value; iaAudios.delete(k); v.then(u => URL.revokeObjectURL(u), () => {}); }
+    if (iaAudios.size > 60) iaAudios.delete(iaAudios.keys().next().value);
   }
   return iaAudios.get(p);
 }
+/** Pede os pedaços na ordem, até 2 ao mesmo tempo. */
+function iaPedirPartes(f) {
+  while (f.pedidos < f.partes.length && f.pedidos - f.prontos < 2) {
+    const j = f.pedidos++;
+    f.audios[j] = iaAudioParte(f.partes[j]);
+    f.audios[j].then(() => {}, () => {}).then(() => { f.prontos++; if (iaFala === f) iaPedirPartes(f); });
+  }
+}
+/** Põe o próximo pedaço na fila do som, logo depois do que está tocando. */
 async function iaTocarParte(f) {
+  if (iaFala !== f || f.k >= f.partes.length) return;
+  const k = f.k; let a;
+  try { a = await f.audios[k]; } catch (e) { if (iaFala === f) { iaPararFala(); showToast(e?.message || 'Não deu para gerar a voz agora.', true); } return; }
   if (iaFala !== f) return;
-  if (f.k >= f.partes.length) return iaPararFala();
-  let u;
-  try { u = await iaAudioParte(f.partes[f.k]); } catch (e) { if (iaFala === f) { iaPararFala(); showToast(e?.message || 'Não deu para gerar a voz agora.', true); } return; }
-  if (iaFala !== f) return;
-  if (f.k + 1 < f.partes.length) iaAudioParte(f.partes[f.k + 1]).catch(() => {}); // o próximo pedaço já vem enquanto este toca
-  iaAudio.onended = () => { f.k++; iaTocarParte(f); };
-  iaAudio.onerror = () => { if (iaFala === f) { iaPararFala(); showToast('Não deu para tocar o áudio.', true); } };
-  iaAudio.src = u;
-  try { await iaAudio.play(); } catch { if (iaFala === f) { iaPararFala(); showToast('O aparelho não deixou tocar o som. Toque em Ouvir de novo.', true); } return; }
-  if (iaFala === f && f.estado !== 'tocando') { f.estado = 'tocando'; iaOuvirAtualizar(); }
+  const s = iaSom.createBufferSource(); s.buffer = a; s.connect(iaSom.destination);
+  const quando = Math.max(iaSom.currentTime + 0.05, f.fim || 0); s.start(quando); f.fim = quando + a.duration + 0.2; f.sons.push(s);
+  f.k = k + 1;
+  if (f.k >= f.partes.length) s.onended = () => { if (iaFala === f) iaPararFala(); }; // o último pedaço acabou
+  if (f.estado !== 'tocando') { f.estado = 'tocando'; iaOuvirAtualizar(); }
+  iaTocarParte(f);
 }
 
 Object.assign(ACTIONS, {
@@ -422,10 +436,10 @@ Object.assign(ACTIONS, {
     if (!m || m.de !== 'ia' || m.erro) return;
     if (!(typeof nvVinculado === 'function' && nvVinculado())) return showToast('Entre na sua conta da nuvem para ouvir o Edy.', true);
     const partes = iaPartesFala(m.texto); if (!partes.length) return;
-    iaAudio ||= new Audio();
-    // o celular só deixa tocar som começado por um toque: este toque libera o áudio para os pedaços que chegam depois
-    iaAudio.src = iaSilencio ||= iaWavSilencio(); iaAudio.play()?.catch?.(() => {});
-    iaFala = {i: n, partes, k: 0, estado: 'carregando'}; iaOuvirAtualizar(); iaTocarParte(iaFala);
+    // o celular só deixa começar som com um toque: este toque liga o som da página para todos os pedaços
+    if (!iaSomLigar()) return showToast('Este aparelho não consegue tocar a voz do Edy.', true);
+    iaFala = {i: n, partes, k: 0, estado: 'carregando', sons: [], audios: [], pedidos: 0, prontos: 0, fim: 0};
+    iaOuvirAtualizar(); iaPedirPartes(iaFala); iaTocarParte(iaFala);
   },
   'ia-limpar': () => { iaPararFala(); iaConversa = []; iaFotos = []; iaArqDiag.clear(); iaConvId = ''; try { sessionStorage.removeItem('ia-conversa-id'); } catch { /* */ } iaGuardar(); render(); },
   'ia-historico': () => iaHistLista(),
