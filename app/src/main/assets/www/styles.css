@@ -2193,17 +2193,7 @@ body:has(.i2) .app.nx-home .content{max-width:none}
 .ini-maq2.prog i{border-style:dashed}
 @keyframes iniMaqPulso{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.5);opacity:0}}
 .ini-maq2 b{background:rgba(12,24,32,.82);color:#fff;font-size:.68rem;font-weight:800;line-height:1.2;padding:2px 7px;border-radius:7px;box-shadow:inset 0 -2px 0 var(--cor)}
-/* Faixa "No campo agora" por cima do mapa, embaixo (o mapa fica com a altura toda) */
-.i2-nocampo{position:absolute;left:8px;right:62px;bottom:22px;z-index:1001;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
-.i2-nocampo::-webkit-scrollbar{display:none}
-.i2-nc{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:0;height:auto;padding:5px 11px 5px 5px;border-radius:12px;border:0;border-left:3px solid var(--cor);background:rgba(10,24,34,.86);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-.i2-nc i{position:relative;width:28px;height:28px;border-radius:50%;background:var(--cor);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
-.i2-nc.ag i::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--cor);animation:iniMaqPulso 1.8s ease-out infinite}
-.i2-nc.prog i{opacity:.8}
-.i2-nc b{display:block;font-size:.8rem;font-weight:800}.i2-nc b em{font-style:normal;font-weight:700;color:#bfe3d0;margin-left:2px}
-.i2-nc small{display:block;font-size:.7rem;color:#c9d7de;white-space:nowrap}
-.ini-mapa-l.cheio~.i2-nocampo{display:none}
-@media(prefers-reduced-motion:reduce){.i2-nc.ag i::after{animation:none;opacity:.6}}
+
 .ini-mapa-l.longe .ini-maq2 b{display:none}
 @media(prefers-reduced-motion:reduce){.ini-maq2.ag i::after{animation:none;opacity:.6}.ini-tal.pulsa{animation:none;filter:drop-shadow(0 0 4px rgba(57,255,136,.9))}}
 .ini-maq i{width:30px;height:30px;border-radius:50%;background:#3c4a57;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}

@@ -4,6 +4,12 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta7` — **A cultura do plantio vai para o talhão.**
+- **Plantio:** a operação ganhou "Cultura plantada" e "Cultivar" (já vêm com as do talhão). Ao iniciar, salvar em andamento ou concluir, o talhão fica com a cultura, a cultivar e a safra; ao concluir, com a data de plantio. Plantio de outra cultura num talhão plantado há menos de 150 dias pede confirmação antes de trocar.
+- **Colheita:** "Cultura colhida"; se o talhão estava sem cultura, fica com a colhida.
+- Programado não mexe no talhão (só quando começa).
+- **Mapa do Início:** saiu a faixa "No campo agora" (aparecia também por cima da tela de carregamento); as máquinas continuam no talhão com o ícone da operação.
+
 `1.2.29-beta6` — **Limpezas automáticas e publicação mais estável.**
 - **Voz do Edy mais leve:** guarda só o áudio da última resposta ouvida, no formato compacto, por 24 horas (ouvir de novo continua na hora e sem gastar). Ao ouvir outra resposta, começar nova conversa ou passar 24 horas, o áudio guardado é apagado. Antes guardava até 60 pedaços já decodificados, que podiam ocupar centenas de MB numa sessão longa.
 - **Histórico do agendador:** limpeza automática todo dia às 3h, apagando o que tem mais de 7 dias (crescia ~1 MB por dia).
