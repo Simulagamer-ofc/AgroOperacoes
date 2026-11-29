@@ -4,6 +4,10 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta3` — **Voz do Edy lê a resposta inteira, sem parar, e começa mais rápido.**
+- **Lê até o fim:** os pedaços entram em sequência pelo áudio da página (Web Audio), ligado no toque em Ouvir. Antes, no app, o Android bloqueava o segundo pedaço por não vir de um toque, e a voz parava no primeiro parágrafo.
+- **Começa mais rápido:** o primeiro pedaço é uma frase curta, e os seguintes crescem (cada um fica pronto antes de o anterior acabar), pedidos 2 de cada vez.
+
 `1.2.29-beta2` — **Edy responde em voz (IA de voz do Google).**
 - **🔊 Ouvir:** em cada resposta do Edy, um toque lê a resposta em voz alta; tocar de novo para. A voz é gerada no servidor pela IA de voz do Google (Gemini TTS, modelo e voz em `GEMINI_MODELO_VOZ` e `GEMINI_VOZ`), com a chave só no servidor.
 - **Começa rápido:** a resposta vai em pedaços (o primeiro curto); enquanto um toca, o próximo já vem. Ouvir de novo a mesma resposta não gasta: o áudio fica na memória do aparelho nesta sessão.

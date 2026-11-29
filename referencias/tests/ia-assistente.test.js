@@ -126,10 +126,11 @@ test('voz: a resposta vira pedaços (o primeiro curto, para começar a falar log
   const guia = Array.from({length: 40}, (_, k) => `## Seção ${k}\n- ${'Linha de orientação técnica para o produtor. '.repeat(3)}`).join('\n');
   const p = iaPartesFala(guia);
   assert.ok(p.length > 3 && p.length <= 12);
-  assert.ok(p[0].length <= 380, 'primeiro pedaço curto');
+  assert.ok(p[0].length <= 140, 'primeiro pedaço curto (começa a falar logo)');
+  assert.ok(p[1].length <= 450 && p[2].length <= 900, 'os seguintes crescem: ficam prontos antes de o anterior acabar');
   assert.ok(p.slice(1).every(x => x.length <= 1300));
   const longa = iaPartesFala('Frase número um bem comprida para o teste. '.repeat(30));
-  assert.ok(longa.length >= 2 && longa[0].length <= 380, 'linha comprida quebra nas frases');
+  assert.ok(longa.length >= 2 && longa[0].length <= 140, 'linha comprida quebra nas frases');
   assert.equal(iaPartesFala('').length, 0);
 });
 test('voz: botão Ouvir em cada resposta do Edy (não nos erros nem nas mensagens da pessoa)', () => {
