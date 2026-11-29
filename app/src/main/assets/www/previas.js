@@ -28,6 +28,30 @@ function pvIconeOp(tipo) {
   if (/preparo|grade|subsol|escarif|aduba|calc|gesso|ro[çc]ada/.test(t)) return 'talhoes';
   return 'operacoes';
 }
+// Cor do tipo da operação (marcador da máquina no mapa): plantio verde, aplicação azul, colheita âmbar, solo marrom…
+const PV_COR_OP = {broto: '#22a35a', aplicacoes: '#2f7fe0', espiga: '#e5a01a', talhoes: '#a5713b', frasco: '#13a89e', catalogo: '#64748b', operacoes: '#5b6cd9'};
+const pvCorOp = tipo => PV_COR_OP[pvIconeOp(tipo)] || PV_COR_OP.operacoes;
+/** Ponto bem dentro do talhão (o mais longe das bordas): nome e máquina ficam dentro do campo, mesmo em talhão em "L" ou "U".
+ *  pts: [[lat, lon], …]. Busca em grade e refina em volta do melhor ponto. */
+function i2PontoDentro(pts) {
+  const p = (pts || []).map(([la, lo]) => [Number(la), Number(lo)]).filter(([la, lo]) => Number.isFinite(la) && Number.isFinite(lo));
+  if (p.length < 3) return p[0] || null;
+  const k = Math.cos(p.reduce((t, a) => t + a[0], 0) / p.length * Math.PI / 180); // longitude encolhe com a latitude
+  const xy = p.map(([la, lo]) => [lo * k, la]);
+  const dentro = (x, y) => { let d = false; for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) { const [xi, yi] = xy[i], [xj, yj] = xy[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) d = !d; } return d; };
+  const borda = (x, y) => { let m = Infinity; for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) { const [ax, ay] = xy[j], [bx, by] = xy[i], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0; m = Math.min(m, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return m; };
+  const xs = xy.map(a => a[0]), ys = xy.map(a => a[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), melhor = null, d0 = -1;
+  for (let volta = 0; volta < 3; volta++) {
+    const n = 20, sx = (x1 - x0) / n, sy = (y1 - y0) / n;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = x0 + i * sx, y = y0 + j * sy; if (!dentro(x, y)) continue; const d = borda(x, y); if (d > d0) { d0 = d; melhor = [x, y]; } }
+    if (!melhor) break;
+    x0 = melhor[0] - sx * 1.5; x1 = melhor[0] + sx * 1.5; y0 = melhor[1] - sy * 1.5; y1 = melhor[1] + sy * 1.5;
+  }
+  if (!melhor) { const c = xy.reduce((t, a) => [t[0] + a[0] / xy.length, t[1] + a[1] / xy.length], [0, 0]); melhor = c; }
+  return [melhor[1], melhor[0] / k];
+}
 // Situação da operação: selo e cor
 function pvSituacao(o) {
   if (o.status === 'Em andamento') return ['andamento', 'Em andamento'];
@@ -341,11 +365,12 @@ function i2Pintura(f, inf, modo) {
   }
   if (modo === 'carencia') return inf.carencia ? {cor: '#e5484d', op: .5, txt: `até ${fmtC(inf.carencia.libera)}`} : {cor: '#31b35a', op: .3, txt: 'Liberado'};
   // Hoje: o talhão fica sempre na cor da cultura; o que acontece hoje aparece na borda
-  const base = {cor: f.crop ? i2CorCult(f.crop) : '#ffffff', op: f.crop ? .42 : .08};
-  if (inf.andamento) return {...base, borda: '#39ff88', larg: 5, txt: inf.andamento.type, pulsa: true};
-  if (inf.progHoje) return {...base, borda: '#ffb020', larg: 4, txt: inf.progHoje.type, tracejado: true};
-  if (inf.conclHoje) return {...base, borda: '#6cb6ff', larg: 4, txt: `${inf.conclHoje.type} ✓`};
-  return {...base, borda: 'rgba(255,255,255,.85)', larg: 2, txt: f.crop || ''};
+  const base = {cor: f.crop ? i2CorCult(f.crop) : '#ffffff', op: f.crop ? .34 : .06};
+  // bordas finas e nítidas (com contorno escuro por baixo, ver o mapa); quem trabalha agora ganha brilho, não espessura
+  if (inf.andamento) return {...base, borda: '#39ff88', larg: 2.6, txt: inf.andamento.type, pulsa: true};
+  if (inf.progHoje) return {...base, borda: '#ffb020', larg: 2.2, txt: inf.progHoje.type, tracejado: true};
+  if (inf.conclHoje) return {...base, borda: '#6cb6ff', larg: 2.2, txt: `${inf.conclHoje.type} ✓`};
+  return {...base, borda: 'rgba(255,255,255,.9)', larg: 1.5, txt: f.crop || ''};
 }
 const I2_LEGENDA = {
   hoje: [['#39ff88', 'Trabalhando agora', 'borda'], ['#ffb020', 'Programado hoje', 'tracejada'], ['#6cb6ff', 'Concluído hoje', 'borda']],
@@ -369,17 +394,18 @@ function i2MapaFazenda(fs, modo) {
   let img = ''; for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (ty >= 0 && ty < n)
     img += `<image href="${i2Tile(z, ((tx % n) + n) % n, ty)}" x="${((tx * 256 - cx) * k + W / 2).toFixed(1)}" y="${((ty * 256 - cy) * k + H / 2).toFixed(1)}" width="${(ts + .6).toFixed(1)}" height="${(ts + .6).toFixed(1)}" preserveAspectRatio="none"/>`;
   const infos = {}; comC.forEach(f => { infos[f.id] = i2InfoTalhao(f); });
-  const pol = comC.map(f => { const q = f.contorno.pontos.map(P), c = q.reduce((t, a) => [t[0] + a[0] / q.length, t[1] + a[1] / q.length], [0, 0]), pt = i2Pintura(f, infos[f.id], modo), sel = i2TalSel === f.id;
+  const pol = comC.map(f => { const q = f.contorno.pontos.map(P), c = P(i2PontoDentro(f.contorno.pontos)), pt = i2Pintura(f, infos[f.id], modo), sel = i2TalSel === f.id;
     return `<g class="i2-tal ${pt.pulsa ? 'pulsa' : ''} ${sel ? 'sel' : ''}" data-act="i2-tal" data-id="${esc(f.id)}" role="button" aria-label="${esc(f.name)}">
       <polygon points="${q.map(a => a.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${pt.cor}" fill-opacity="${pt.op}" stroke="${sel || pt.muda ? '#fff' : pt.borda || (pt.cor === '#ffffff' ? 'rgba(255,255,255,.85)' : pt.cor)}" stroke-width="${sel || pt.muda ? 4 : pt.larg || 2.5}" ${pt.tracejado ? 'stroke-dasharray="8 5"' : ''} stroke-linejoin="round"/>
       <text x="${c[0].toFixed(0)}" y="${(c[1] - (pt.txt ? 7 : 0)).toFixed(0)}" class="i2-tal-nome">${esc(i2Curto(f.name))}</text>${pt.txt ? `<text x="${c[0].toFixed(0)}" y="${(c[1] + 11).toFixed(0)}" class="i2-tal-txt">${esc(String(pt.txt).slice(0, 22))}</text>` : ''}</g>`; }).join('');
   // Máquinas trabalhando (ou programadas para hoje) no talhão, com quem opera
+  // Máquina dentro do talhão (no ponto mais longe das bordas, abaixo do nome), com o ícone e a cor da operação
   const maq = comC.map(f => { const o = infos[f.id].andamento || infos[f.id].progHoje; if (!o || !o.machineId) return '';
-    const q = f.contorno.pontos.map(P), x = Math.max(...q.map(a => a[0])) - 6, y = Math.min(...q.map(a => a[1])) + 4, quem = pvResp(o), ag = o.status === 'Em andamento';
-    const rot = machineName(o.machineId) + (quem ? ' • ' + quem : '');
-    return `<g class="i2-maq ${ag ? 'ag' : ''}" transform="translate(${x.toFixed(0)},${y.toFixed(0)})"><circle r="16" fill="${ag ? '#1f6fd1' : '#3c4a57'}" stroke="#fff" stroke-width="2.5"/>
-      <g transform="translate(-10,-10) scale(.83)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${(window.ICONES_MENU?.maquinas || [])[1] || ''}</g>
-      <g transform="translate(20,-10)"><rect width="${(rot.length * 6.3 + 16).toFixed(0)}" height="21" rx="10.5" class="i2-maq-fundo" data-n="${rot.length}" fill="rgba(15,30,40,.82)"/><text x="8" y="14.5" class="i2-maq-txt">${esc(rot)}</text></g></g>`; }).join('');
+    const dentro = i2PontoDentro(f.contorno.pontos); if (!dentro) return '';
+    const [x, y] = P(dentro), ag = o.status === 'Em andamento', cor = ag ? pvCorOp(o.type) : '#56626d', rot = `${o.type} • ${machineName(o.machineId)}`;
+    return `<g class="i2-maq ${ag ? 'ag' : ''}" transform="translate(${x.toFixed(0)},${(y + 32).toFixed(0)})"><circle r="15" fill="${cor}" stroke="#fff" stroke-width="2.2"/>
+      <g transform="translate(-9.5,-9.5) scale(.8)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${pvGlifo(pvIconeOp(o.type))}</g>
+      <g transform="translate(19,-10)"><rect width="${(rot.length * 6.3 + 16).toFixed(0)}" height="21" rx="10.5" class="i2-maq-fundo" data-n="${rot.length}" fill="rgba(15,30,40,.82)"/><text x="8" y="14.5" class="i2-maq-txt">${esc(rot)}</text></g></g>`; }).join('');
   const pin = temSede ? (([x, y]) => `<g class="i2-sede" transform="translate(${x.toFixed(0)},${y.toFixed(0)})"><circle r="13" fill="#fff"/><path d="M0-7 8 0v7h-16V0z" fill="#1f7a3f"/><text y="29" class="i2-tal-txt">Sede</text></g>`)(P([sede.lat, sede.lon])) : '';
   return `<svg class="i2-faz-mapa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Mapa da fazenda">
     <rect x="-${W}" y="-${H}" width="${W * 3}" height="${H * 3}" fill="#25391f"/>${img}<rect x="-${W}" y="-${H}" width="${W * 3}" height="${H * 3}" fill="#000" opacity=".12"/>${pol}${maq}${pin}</svg>`;
@@ -403,6 +429,17 @@ function i2ListaTalhoes(fs, modo) {
   return `<div class="i2-tl">${fs.map(f => { const inf = i2InfoTalhao(f), pt = i2Pintura(f, inf, modo);
     return `<button type="button" class="i2-tl-l" data-act="i2-tal" data-id="${esc(f.id)}"><i style="background:${pt.cor === '#ffffff' ? i2CorCult(f.crop) : pt.cor}"></i><span><b>${esc(f.name)}</b><small>${esc([f.crop, `${num(f.area)} ha`].filter(Boolean).join(' • '))}</small></span><em>${esc(pt.txt || (inf.proxima ? `Próx.: ${inf.proxima.type}` : ''))}</em>${pvSeta()}</button>`; }).join('')}</div>`;
 }
+// Faixa por cima do mapa, embaixo: quem está no campo agora (e o que está programado para hoje), como num painel de monitoramento.
+// Tocar abre o talhão no mapa.
+function i2NoCampo(fs) {
+  const ids = new Set(fs.map(f => f.id)), t = today();
+  const ops = db.operations.filter(o => ids.has(o.fieldId) && (o.status === 'Em andamento' || (o.status === 'Programada' && o.date === t)))
+    .sort((a, b) => (a.status === 'Em andamento' ? 0 : 1) - (b.status === 'Em andamento' ? 0 : 1) || String(a.time || '').localeCompare(String(b.time || ''))).slice(0, 6);
+  if (!ops.length) return '';
+  return `<div class="i2-nocampo" aria-label="No campo agora">${ops.map(o => { const ag = o.status === 'Em andamento', quem = pvResp(o);
+    return `<button type="button" class="i2-nc ${ag ? 'ag' : 'prog'}" style="--cor:${ag ? pvCorOp(o.type) : '#7b8794'}" data-act="i2-tal" data-id="${esc(o.fieldId)}"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${pvGlifo(pvIconeOp(o.type))}</svg></i>
+      <span><b>${esc(o.type)} <em>${esc(i2Curto(fieldName(o.fieldId)))}</em></b><small>${esc([o.machineId ? machineName(o.machineId) : '', quem, ag ? 'agora' : `hoje ${o.time || ''}`.trim()].filter(Boolean).join(' • '))}</small></span></button>`; }).join('')}</div>`;
+}
 function i2Fazenda() {
   if (!iniPode('talhoes')) return '';
   const fs = db.fields.filter(f => !f.inactive && !f.inativo); if (!fs.length) return '';
@@ -422,7 +459,7 @@ function i2Fazenda() {
     <div class="i2-tit"><h3>${iconeLinha('talhoes', 18)} ${esc(nome)}</h3><span class="i2-faz-num"><span>${num(area)} ha</span><span>${fs.length} ${fs.length === 1 ? 'talhão' : 'talhões'}</span>${areaSafra ? `<span>${Math.round(plantada / areaSafra * 100)}% plantado</span>` : ''}<span>${num(chuva)} mm em 30 dias</span>${safra ? `<span class="i2-faz-safra">Safra ${esc(safra)}</span>` : ''}${gestor && !pint && typeof cuPainel === 'function' ? `<button type="button" class="link i2-faz-def" data-act="cu-pintar">✎ Definir culturas</button>` : ''}</span></div>
     <div class="i2-faz-corpo">
       <div class="i2-faz-esq">${pint ? cuPaleta() : ''}${mapa ? `${pint ? '' : `<div class="i2-faz-modos" role="tablist">${I2_MODOS.map(([k, r]) => `<button type="button" role="tab" aria-selected="${k === modo}" class="${k === modo ? 'on' : ''}" data-act="i2-mapa-modo" data-id="${k}">${r}</button>`).join('')}</div>`}
-        <div class="i2-faz-desenho">${mapa}<span class="i2-faz-cred">Imagem © Esri, Maxar</span></div>
+        <div class="i2-faz-desenho">${mapa}<span class="i2-faz-cred">Imagem © Esri, Maxar</span>${pint ? '' : i2NoCampo(fs)}</div>
         <div class="i2-faz-leg">${leg.map(([c, r, tipo]) => `<span>${tipo ? `<i class="i2-leg-borda ${tipo === 'tracejada' ? 'trac' : ''}" style="border-color:${c}"></i>` : `<i style="background:${c}"></i>`}${esc(r)}</span>`).join('')}</div>` : pint ? '' : semMapa}</div>
       ${pint || sel ? `<div class="i2-faz-dir">${pint ? cuPainel(fs) : i2PainelTalhao(sel)}</div>` : ''}</div>
     ${mapa && !pint && !sel ? '<p class="i2-faz-dica">Toque num talhão no mapa para ver os detalhes.</p>' : ''}</section>`;
