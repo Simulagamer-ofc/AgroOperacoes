@@ -4,6 +4,11 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta4` — **Placa do caminhão aparece no cadastro, mesmo com horímetro.**
+- No cadastro da máquina, a placa só aparecia com o medidor em km. Caminhão revisado por horas mostrava a tara, mas não a placa — e a tara precisa da placa para ser guardada ("Informe a placa do caminhão…"), sem ter onde preencher.
+- Agora placa, licenciamento (CRLV) e IPVA aparecem para caminhão, caminhonete, carro, moto e van/ônibus, com qualquer medidor (e para qualquer máquina com medidor em km).
+- Formulários: novo `mostrarSeAlgum` (o campo aparece quando qualquer uma das condições vale).
+
 `1.2.29-beta3` — **Voz do Edy lê a resposta inteira, sem parar, e começa mais rápido.**
 - **Lê até o fim:** os pedaços entram em sequência pelo áudio da página (Web Audio), ligado no toque em Ouvir. Antes, no app, o Android bloqueava o segundo pedaço por não vir de um toque, e a voz parava no primeiro parágrafo.
 - **Começa mais rápido:** o primeiro pedaço é uma frase curta, e os seguintes crescem (cada um fica pronto antes de o anterior acabar), pedidos 2 de cada vez.
