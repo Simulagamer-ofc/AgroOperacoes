@@ -192,7 +192,13 @@ function romaneioForm(r = {}) {
       {k: 'notes', label: 'Observações', type: 'textarea', mais: true},
       ...(r.id ? [{k: 'motivoAlteracao', label: 'Motivo da alteração', required: false, full: true, placeholder: 'Ex.: tara digitada errada; reamostragem da umidade', hint: 'Obrigatório se mudar peso, amostra, desconto ou destino. Fica no histórico.'}] : [])],
     submit: r.id ? 'Salvar romaneio' : doPatio ? 'Fechar pesagem' : 'Registrar carga', maisRotulo: 'Contrato e descontos, safra, contraprova e observações',
-    onSubmit: v => {
+    onSubmit: v => salvarRomaneio(r, v)});
+  if (!r.id && typeof taraLigarForm === 'function') taraLigarForm(!!r.usarTaraCad); // placa → tara cadastrada
+  if (!r.id) destinoPelaUmidade(destinos);
+}
+/** Grava o romaneio (nova carga, pesagem do pátio fechada ou edição): validações, descontos, histórico, colheita do talhão. Devolve o erro, se houver. */
+function salvarRomaneio(r, v) {
+  const doPatio = !r.id && r.pesagemId;
       if (!(v.pesoBruto > 0) || !(v.tara >= 0) || v.pesoBruto <= v.tara) return 'O peso bruto precisa ser maior que a tara';
       if (!v.destino) return 'Escolha para onde o grão vai da moega: secador ou silo';
       delete v.caminhao;
@@ -241,9 +247,83 @@ function romaneioForm(r = {}) {
       if (!r.id && typeof taraAtualizar === 'function') taraAtualizar(reg);
       if (doPatio) { const p = find('pesagens', r.pesagemId); if (p) upsert('pesagens', {...p, status: 'fechada', romaneioId: reg.id, fechadaEm: agora}); }
       showToast(`Romaneio nº ${reg.numero}: ${kgT(reg.calc.pesoFinal)} (${sacas(reg.calc.pesoFinal)}) líquidos e limpos → ${nomeEquip(destinoId)}`);
+}
+// ---------- Chegou carga: um formulário só, de cima para baixo ----------
+// De onde vem → caminhão e pesos → amostra → resultado na hora. Com a tara (do cadastro do caminhão ou digitada) o romaneio
+// fecha na hora; sem a tara, o caminhão fica no pátio e pesa vazio depois da descarga. Grava igual aos dois formulários
+// de antes (salvarRomaneio / salvarChegada): mesmos dados, descontos, histórico e colheita do talhão.
+function cargaForm() {
+  const ultimo = db.romaneios.slice().sort(byDateDesc)[0], prod0 = ultimo?.produto || 'soja', pad = padroesGrao(prod0);
+  const destinos = [...equipDoTipo('Secador').map(m => ({value: 'secador|' + m.id, label: 'Secador — ' + m.name})), ...equipDoTipo('Silo/Armazém').map(m => ({value: 'silo|' + m.id, label: 'Silo direto — ' + m.name}))];
+  const origens = [{value: '', label: 'Escolha o talhão'}, ...db.fields.map(f => ({value: f.id, label: f.name + (f.crop ? ' — ' + f.crop : '')})), {value: 'terceiro', label: 'Carga de terceiro (outro produtor)'}];
+  openForm({title: 'Chegou carga', sub: 'Preencha de cima para baixo: o resultado da carga aparece no fim, antes de registrar.',
+    values: {date: today(), time: nowTime(), produto: prod0, season: safrasConhecidas?.()[0] || '', origem: '', destino: '', caminhao: '',
+      umidadePadrao: pad.umidade, impurezaPadrao: pad.impureza, metodoDesc: pad.metodoDesc, fatorUmid: pad.fatorUmid, fatorImp: pad.fatorImp, quebraTecnica: pad.quebraTecnica},
+    fields: [
+      {k: 'origem', label: '1. De onde vem a carga', type: 'select', options: origens, required: true, full: true},
+      {k: 'depositante', label: 'Nome do produtor', mostrarSe: ['origem', 'terceiro'], placeholder: 'Dono da carga', hint: depositantes().length ? 'Já cadastrados: ' + depositantes().join(', ') : 'O saldo dele fica separado e não entra como colheita da fazenda.'},
+      {k: 'produto', label: 'Produto', type: 'select', options: PRODUTOS_GRAO.map(([v, l]) => ({value: v, label: l})), required: true, hint: 'Vem da cultura do talhão.'},
+      {k: 'produtoNome', label: 'Qual cultura', mostrarSe: ['produto', 'outro'], placeholder: 'Ex.: quinoa'},
+      ...(typeof camposCaminhao === 'function' ? camposCaminhao().map(c => ({...c, label: '2. Caminhão'})) : []),
+      {k: 'placa', label: (db.caminhoes || []).length ? 'Placa' : '2. Placa do caminhão', placeholder: 'ABC1D23'},
+      {k: 'pesoBruto', label: 'Peso cheio — bruto (kg)', type: 'number', min: 0, required: true},
+      {k: 'tara', label: 'Peso vazio — tara (kg)', type: 'number', min: 0, hint: 'Ainda não pesou vazio? Deixe em branco: o caminhão fica no pátio e pesa vazio depois de descarregar.'},
+      {k: 'umidade', label: '3. Umidade da amostra (%)', type: 'number', min: 0},
+      {k: 'impureza', label: 'Impureza (%)', type: 'number', min: 0},
+      {k: 'destino', label: 'Da moega vai para', type: 'select', options: [{value: '', label: 'Escolher pela umidade'}, ...destinos], full: true, hint: destinos.length ? 'Úmido: secador. Seco: silo direto. Escolhe sozinho pela umidade.' : 'Cadastre o secador e os silos em Máquinas (tipo Secador e Silo/Armazém).'},
+      {k: 'date', label: 'Data', type: 'date', mais: true, required: true}, {k: 'time', label: 'Hora', type: 'time', mais: true},
+      {k: 'motorista', label: 'Motorista', mais: true}, {k: 'season', label: 'Safra', mais: true, placeholder: 'Ex.: 2026/27'},
+      {k: 'umidadePadrao', label: 'Umidade padrão do contrato (%)', mais: true, type: 'number', min: 0, hint: 'Acima dela há desconto. Lembra o último usado.'},
+      {k: 'impurezaPadrao', label: 'Impureza padrão do contrato (%)', mais: true, type: 'number', min: 0},
+      {k: 'metodoDesc', label: 'Como descontar', mais: true, type: 'select', options: [{value: 'balanco', label: 'Balanço de massa (só o excesso de água e impureza)'}, {value: 'tabela', label: 'Tabela da cooperativa (% por ponto acima do padrão)'}], required: true, full: true},
+      {k: 'fatorUmid', label: 'Tabela: desconto por ponto de umidade (%)', mais: true, mostrarSe: ['metodoDesc', 'tabela'], type: 'number', min: 0},
+      {k: 'fatorImp', label: 'Tabela: desconto por ponto de impureza (%)', mais: true, mostrarSe: ['metodoDesc', 'tabela'], type: 'number', min: 0},
+      {k: 'quebraTecnica', label: 'Quebra técnica (%)', mais: true, type: 'number', min: 0},
+      {k: 'outrosDesc', label: 'Outros descontos (%)', mais: true, type: 'number', min: 0},
+      {k: 'amostraRetida', label: 'Amostra de contraprova (nº / lacre)', mais: true},
+      {k: 'notes', label: 'Observações', type: 'textarea', mais: true}],
+    submit: 'Registrar carga', maisRotulo: 'Data e hora, motorista, safra, contrato e descontos, contraprova',
+    onSubmit: v => {
+      if (!v.origem) return 'Escolha de onde vem a carga: o talhão ou terceiro';
+      const terceiro = v.origem === 'terceiro';
+      v.dono = terceiro ? 'terceiro' : 'proprio'; v.fieldId = terceiro ? '' : v.origem; delete v.origem;
+      if (v.tara === '' || v.tara == null) { // sem tara: fica no pátio até pesar vazio
+        if (!String(v.placa || '').trim()) return 'Informe a placa: sem a tara, o caminhão fica no pátio esperando pesar vazio';
+        return salvarChegada({...v, usarTara: 'pesar'});
+      }
+      if (v.umidade === '' || v.umidade == null) return 'Informe a umidade da amostra (é ela que dá o desconto)';
+      if (!v.destino) { const pd = numOuU(v.umidadePadrao) ?? padroesGrao(v.produto).umidade; v.destino = (destinos.find(x => x.value.startsWith(Number(v.umidade) > pd ? 'secador|' : 'silo|')) || destinos[0])?.value || ''; }
+      return salvarRomaneio({}, v);
     }});
-  if (!r.id && typeof taraLigarForm === 'function') taraLigarForm(!!r.usarTaraCad); // placa → tara cadastrada
-  if (!r.id) destinoPelaUmidade(destinos);
+  if (typeof taraLigarForm === 'function') taraLigarForm(); // placa ou caminhão → tara do cadastro
+  destinoPelaUmidade(destinos);
+  cargaLigar();
+}
+/** No "Chegou carga": produto pela cultura do talhão e o resultado da carga enquanto digita. */
+function cargaLigar() {
+  const f = document.querySelector('#dialog form'); if (!f) return;
+  const el = f.elements, nb = x => String(x ?? '').trim() === '' ? undefined : typeof numeroBR === 'function' ? numeroBR(x) : Number(String(x).replace(',', '.'));
+  el.origem?.addEventListener('change', () => {
+    const pr = el.origem.value && el.origem.value !== 'terceiro' ? produtoDoTalhao(el.origem.value) : null; if (!pr || !el.produto) return;
+    el.produto.value = pr.produto; el.produto.dispatchEvent(new Event('change', {bubbles: true}));
+    if (el.produtoNome) el.produtoNome.value = pr.nome;
+  });
+  const box = document.createElement('div'); box.className = 'carga-res'; box.setAttribute('aria-live', 'polite');
+  (el.destino?.closest('.field') || f.lastElementChild).after(box);
+  const atualizar = () => {
+    const r = {}; ['pesoBruto', 'tara', 'umidade', 'impureza', 'umidadePadrao', 'impurezaPadrao', 'fatorUmid', 'fatorImp', 'quebraTecnica', 'outrosDesc'].forEach(k => { r[k] = nb(el[k]?.value); });
+    r.metodoDesc = el.metodoDesc?.value;
+    const semTara = r.tara == null, dest = el.destino?.selectedOptions?.[0]?.textContent || '';
+    if (!(r.pesoBruto > 0)) { box.innerHTML = '<b>Resultado</b><span>Digite o peso cheio para ver a carga.</span>'; box.className = 'carga-res'; return; }
+    if (semTara) { box.className = 'carga-res patio'; box.innerHTML = `<b>Sem a tara: vai para o pátio</b><span>${n0(r.pesoBruto)} kg bruto. Depois de descarregar, pese o caminhão vazio e o romaneio fecha.</span>`; return; }
+    if (!(r.pesoBruto > r.tara)) { box.className = 'carga-res erro'; box.innerHTML = '<b>Confira os pesos</b><span>O peso cheio precisa ser maior que o vazio.</span>'; return; }
+    const c = calcRomaneio(r), kgSc = typeof KG_SACA_GRAO !== 'undefined' ? KG_SACA_GRAO : 60;
+    box.className = 'carga-res ok';
+    box.innerHTML = `<b>Carga: ${n0(c.liquido)} kg${r.umidade != null ? ` → final ${n0(c.pesoFinal)} kg (${n1(c.pesoFinal / kgSc)} sc)` : ''}</b>
+      <span>${r.umidade == null ? 'Falta a umidade da amostra para calcular o desconto.' : c.descontoKg > 0 ? `Desconto ${n0(c.descontoKg)} kg (${n1(c.descontoPct)}%) de umidade e impureza acima do padrão.` : 'Sem desconto: dentro do padrão.'}${dest && el.destino.value ? ` Vai para: ${esc(dest)}.` : ''}</span>`;
+  };
+  ['pesoBruto', 'tara', 'umidade', 'impureza', 'placa', 'caminhao', 'metodoDesc', 'umidadePadrao', 'impurezaPadrao', 'fatorUmid', 'fatorImp', 'quebraTecnica', 'outrosDesc', 'destino'].forEach(k => { el[k]?.addEventListener('input', () => setTimeout(atualizar, 0)); el[k]?.addEventListener('change', () => setTimeout(atualizar, 0)); });
+  atualizar();
 }
 // ---------- Pátio: pesagem em duas etapas (cheio na chegada, vazio depois da descarga) ----------
 const noPatio = () => db.pesagens.filter(p => p.status === 'patio').sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
@@ -283,7 +363,18 @@ function chegadaForm() {
       {k: 'usarTara', label: 'Tara do caminhão', type: 'select', full: true, options: [{value: 'auto', label: 'Usar a tara cadastrada, se a placa tiver (uma pesagem só)'}, {value: 'pesar', label: 'Pesar o caminhão vazio depois da descarga'}], hint: 'A tara vem do cadastro do caminhão; o romaneio e o ticket mostram que é a tara cadastrada.'},
       {k: 'amostraRetida', label: 'Amostra de contraprova (nº / lacre)', mais: true}, {k: 'notes', label: 'Observações', type: 'textarea', mais: true}],
     submit: 'Registrar chegada',
-    onSubmit: v => {
+    onSubmit: v => salvarChegada(v)});
+  if (typeof chegadaLigar === 'function') chegadaLigar();
+  // Ao escolher o talhão, o produto vem da cultura dele
+  const fm = $('#dialog form'), sf = fm?.elements.fieldId, sp = fm?.elements.produto;
+  sf?.addEventListener('change', () => {
+    const pr = produtoDoTalhao(sf.value); if (!pr || !sp) return;
+    sp.value = pr.produto; sp.dispatchEvent(new Event('change', {bubbles: true}));
+    if (fm.elements.produtoNome) fm.elements.produtoNome.value = pr.nome;
+  });
+}
+/** Grava a chegada (caminhão cheio no pátio). Com tara cadastrada da placa, já abre o romaneio para fechar. Devolve o erro, se houver. */
+function salvarChegada(v) {
       if (!(v.pesoBruto > 0)) return 'Informe o peso bruto';
       delete v.caminhao;
       if (v.dono === 'terceiro' && !v.depositante) return 'Informe o nome do terceiro dono da carga';
@@ -298,20 +389,12 @@ function chegadaForm() {
       upsert('pesagens', {id: idP, ...v, placa, status: 'patio', chegadaPor: quemUsa(), criadoEm: Date.now()});
       if (tv) { showToast(`Placa ${placa}: tara cadastrada ${n0(tv.kg)} kg (${fmtDate(tv.em)}). Confira a amostra e feche o romaneio.`); const abrir = (n = 0) => document.getElementById('modal')?.classList.contains('open') && n < 60 ? setTimeout(() => abrir(n + 1), 50) : fecharPesagem(idP, true); setTimeout(abrir, 30); return; } // abre o romaneio só depois que a chegada fechou
       showToast(`Placa ${placa} no pátio: ${n0(v.pesoBruto)} kg bruto. Depois da descarga, pese o caminhão vazio.`); go('graos/moega');
-    }});
-  if (typeof chegadaLigar === 'function') chegadaLigar();
-  // Ao escolher o talhão, o produto vem da cultura dele
-  const fm = $('#dialog form'), sf = fm?.elements.fieldId, sp = fm?.elements.produto;
-  sf?.addEventListener('change', () => {
-    const pr = produtoDoTalhao(sf.value); if (!pr || !sp) return;
-    sp.value = pr.produto; sp.dispatchEvent(new Event('change', {bubbles: true}));
-    if (fm.elements.produtoNome) fm.elements.produtoNome.value = pr.nome;
-  });
 }
 function fecharPesagem(id, usarTaraCad = false) {
   const p = find('pesagens', id); if (!p || p.status !== 'patio') return;
   const {id: _i, status: _s, criadoEm: _c, usarTara: _u, ...dados} = p;
-  romaneioForm({...dados, pesagemId: id, entrada: `${p.date}T${p.time || '00:00'}`, ...padroesDoProduto(p.produto), ...(usarTaraCad ? {usarTaraCad: true} : {})});
+  const pd = padroesDoProduto(p.produto), gravados = Object.fromEntries(Object.keys(pd).filter(k => dados[k] !== '' && dados[k] != null).map(k => [k, dados[k]]));
+  romaneioForm({...dados, pesagemId: id, entrada: `${p.date}T${p.time || '00:00'}`, ...pd, ...gravados, ...(usarTaraCad ? {usarTaraCad: true} : {})}); // contrato escolhido na chegada vale
 }
 const padroesDoProduto = prod => { const pd = padroesGrao(prod); return {umidadePadrao: pd.umidade, impurezaPadrao: pd.impureza, metodoDesc: pd.metodoDesc, fatorUmid: pd.fatorUmid, fatorImp: pd.fatorImp, quebraTecnica: pd.quebraTecnica}; };
 function excluirPesagem(id) {
@@ -320,10 +403,10 @@ function excluirPesagem(id) {
     onSubmit: v => { upsert('pesagens', {...p, status: 'cancelada', canceladaEm: agoraISO(), canceladaPor: quemUsa(), motivo: v.motivo}); showToast(`Placa ${p.placa} retirada do pátio`); go('graos/moega'); }});
 }
 function blocoPatio() {
-  const ps = noPatio();
-  return `<section class="card panel"><div class="section-title" style="margin:0 0 8px"><h3>Pátio — aguardando tara${ps.length ? ` (${ps.length})` : ''}</h3>${btn('+ Chegada do caminhão', 'gr-chegada', '', 'secondary')}</div>
+  const ps = noPatio(); if (!ps.length) return ''; // só aparece quando tem caminhão esperando pesar vazio
+  return `<section class="card panel"><div class="section-title" style="margin:0 0 8px"><h3>Pátio — falta pesar vazio${ps.length ? ` (${ps.length})` : ''}</h3></div>
     ${ps.length ? ps.map(p => { const m = minutosPatio(p); return `<div class="hoje-item patio-item"><span class="alert-icon ${m > 120 ? 'orange' : 'green'}">⚖</span><div><strong>${esc(p.placa)} • ${n0(p.pesoBruto)} kg bruto</strong><small>${esc(nomeProd(p.produto, p.produtoNome))} • ${esc(p.dono === 'terceiro' ? 'Terceiro: ' + p.depositante : fieldName(p.fieldId) || 'Próprio')} • chegou ${fmtDate(p.date).slice(0, 5)} ${esc(p.time || '')} (há ${m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'})</small></div><div class="btn-row" style="margin:0">${typeof taraValida === 'function' && taraValida(p.placa) ? mini('Usar tara cadastrada', 'gr-tara-cad', p.id) : ''}${mini('Pesar vazio', 'gr-tara', p.id)}${mini('Tirar', 'gr-patio-del', p.id)}</div></div>`; }).join('')
-      : '<p class="nota" style="margin:0">Pesagem em duas etapas: registre a chegada com o caminhão cheio e, depois da descarga, toque em “Pesar vazio” para fechar o romaneio. Para pesar tudo de uma vez, use “+ Carga na moega”.</p>'}</section>`;
+      : '<p class="nota" style="margin:0">Nenhum caminhão esperando. Quando a carga chega sem a tara, ela fica aqui até pesar o caminhão vazio.</p>'}</section>`;
 }
 function blocoExcluidos() {
   const ex = db.checklistsGraos.filter(c => c.tipo === 'romaneio_excluido').sort((a, b) => (b.em || '').localeCompare(a.em || ''));
@@ -609,7 +692,7 @@ function fluxoGraos(atual) {
   const cheio = equipDoTipo('Silo/Armazém').some(m => { const d = saldoSilo(m); return d.cap && d.saldo > d.cap + 1; });
   const ultLeit = l => (l.leituras || []).at(-1);
   const etapas = [
-    ['moega', 'Moega', hoje.length ? `${hoje.length} ${hoje.length === 1 ? 'carga' : 'cargas'} hoje` : 'Nenhuma carga hoje', [hoje.length ? kgT(hoje.reduce((a, r) => a + (r.calc?.pesoFinal || 0), 0)) + ' recebidas' : '', patio ? `${patio} no pátio aguardando tara` : ''].filter(Boolean).join(' • ')],
+    ['moega', 'Moega', hoje.length ? `${hoje.length} ${hoje.length === 1 ? 'carga' : 'cargas'} hoje` : 'Nenhuma carga hoje', [hoje.length ? kgT(hoje.reduce((a, r) => a + (r.calc?.pesoFinal || 0), 0)) + ' recebidas' : '', patio ? `${patio} no pátio esperando pesar vazio` : ''].filter(Boolean).join(' • ')],
     ['secador', 'Secador', abertas.length ? `Secando ${abertas.map(l => { const u = ultLeit(l); return nomeProd(l.produto, l.produtoNome).toLowerCase() + (numOuU(u?.umidade) != null ? ' a ' + n1(u.umidade) + '%' : ''); }).join(', ')}` : 'Parado', espera.length ? `${espera.length} ${espera.length === 1 ? 'carga' : 'cargas'} da moega esperando (${kgT(kgEsp)})` : 'Nenhuma carga esperando'],
     ['silos', 'Silos', silos.length ? `${kgT(saldo)} armazenadas` : 'Nenhum silo cadastrado', cheio ? 'Silo acima da capacidade' : cap ? `${n0(saldo / cap * 100)}% da capacidade` : '']];
   return `<nav class="fluxo-graos" aria-label="Etapas do grão">${etapas.map(([a, nome, linha1, linha2], k) => `${k ? '<span class="fluxo-seta" aria-hidden="true">→</span>' : ''}<button class="fluxo-etapa ${a === atual ? 'atual' : ''} ${a === 'silos' && cheio ? 'alerta' : ''}" data-act="nav" data-id="graos/${a}"${a === atual ? ' aria-current="page"' : ''}>${window.iconeMenu ? `<span class="fluxo-ic">${window.iconeMenu('graos/' + a, 38)}</span>` : ''}<small>${k + 1}. ${nome}</small><b>${esc(linha1)}</b>${linha2 ? `<span>${esc(linha2)}</span>` : ''}</button>`).join('')}</nav>`;
@@ -624,8 +707,8 @@ VIEWS.graos = arg => {
   const aba = ['moega', 'secador', 'silos', 'terceiros'].includes(arg) ? arg : '';
   const rel = btn('Relatório da safra', 'nav', 'graos/relatorio', 'secondary');
   const topos = {
-    '': ['Painel de grãos', 'Resumo do dia e da safra: recebimento, secagem e armazenagem.', btn('+ Carga na moega', 'gr-romaneio') + btn('Iniciar secagem', 'gr-secar', '', 'secondary') + btn('Saída do silo', 'gr-saida', '', 'secondary') + rel],
-    moega: ['Moega', 'Pesagem, amostra e descontos. Cada carga segue para o secador ou direto ao silo e vira colheita do talhão.', btn('+ Chegada do caminhão', 'gr-chegada') + btn('Tara do caminhão (vazio)', 'tara-novo', '', 'secondary') + btn('+ Carga na moega', 'gr-romaneio', '', 'secondary') + btn('Relatório de pesagem', 'nav', 'graos/pesagens', 'secondary') + rel],
+    '': ['Painel de grãos', 'Resumo do dia e da safra: recebimento, secagem e armazenagem.', btn('+ Chegou carga', 'gr-carga') + btn('Iniciar secagem', 'gr-secar', '', 'secondary') + btn('Saída do silo', 'gr-saida', '', 'secondary') + rel],
+    moega: ['Moega', 'Pesagem, amostra e descontos. Cada carga segue para o secador ou direto ao silo e vira colheita do talhão.', btn('+ Chegou carga', 'gr-carga') + btn('Relatório de pesagem', 'nav', 'graos/pesagens', 'secondary') + rel],
     secador: ['Secador', 'Seca as cargas que a moega mandou. Ao finalizar, o grão seco entra no silo escolhido.', btn('Iniciar secagem', 'gr-secar') + btn('Leituras avulsas', 'nav', 'secagem', 'secondary') + rel],
     silos: ['Silos e armazém', 'Saldo, qualidade e expedição. As entradas vêm da moega (grão seco) e do secador.', btn('Saída do silo', 'gr-saida') + btn('Grão de terceiros', 'nav', 'graos/terceiros', 'secondary') + rel],
     terceiros: ['Grão de terceiros', 'Saldo e cobrança de cada produtor que deixou grão na unidade.', btn('← Silos', 'nav', 'graos/silos', 'secondary') + btn('Tarifas', 'gr-tarifas', '', 'secondary')]};
@@ -703,7 +786,7 @@ function telaMoegaLista() {
       <td class="num"><b>${n0(r.calc?.pesoFinal)} kg</b><br><small class="nota">${sacas(r.calc?.pesoFinal)}</small></td>
       <td>${r.classif?.resultado?.enquadramento ? `<span class="chip sit-${/Fora|Desclass/.test(r.classif.resultado.enquadramento) ? 'red' : 'green'}">${esc(r.classif.resultado.enquadramento)}</span>` : '<small class="nota">—</small>'}</td></tr>`).join('')}
     </tbody></table></div><p class="nota">Toque na carga para ver o comprovante, classificar, editar ou excluir. Desconto por balanço de massa sobre o padrão do contrato: o grão seco e limpo se conserva, desconta-se só o excesso de água e impureza. Cada romaneio com talhão vira colheita em Produção.</p></section>`
-    : `<section class="card">${empty('Nenhuma carga recebida', 'Registre a pesagem, a amostra e o destino de cada caminhão.', {act: 'gr-romaneio', label: '+ Carga na moega'})}</section>`;
+    : `<section class="card">${empty('Nenhuma carga recebida', 'Registre a pesagem, a amostra e o destino de cada caminhão.', {act: 'gr-carga', label: '+ Chegou carga'})}</section>`;
 }
 // Cartão de comando de cada secador: o que está acontecendo agora e o próximo passo, com o botão certo em destaque
 const INTERVALO_LEITURA_MIN = 60;
@@ -790,7 +873,8 @@ function movimentosDialog(siloId) {
 }
 
 Object.assign(ACTIONS, {
-  'gr-romaneio': () => romaneioForm(), 'gr-chegada': chegadaForm, 'gr-tara': fecharPesagem, 'gr-patio-del': excluirPesagem, 'gr-rom-edit': id => romaneioForm(find('romaneios', id)), 'gr-rom-del': excluirRomaneio,
+  // gr-carga: o formulário simples da moega; gr-romaneio e gr-chegada, os dois completos de antes (continuam para a bateria de testes)
+  'gr-carga': cargaForm, 'gr-romaneio': () => romaneioForm(), 'gr-chegada': chegadaForm, 'gr-tara': fecharPesagem, 'gr-patio-del': excluirPesagem, 'gr-rom-edit': id => romaneioForm(find('romaneios', id)), 'gr-rom-del': excluirRomaneio,
   'gr-secar': id => iniciarSecagemForm(id), 'gr-leitura': leituraForm, 'gr-finalizar': finalizarSecagemForm,
   'gr-lote-del': id => confirmDialog('Excluir esta secagem? As cargas voltam para “esperando secagem” e o grão seco sai do silo.', () => { remove('lotesSecagem', id); go('graos/secador'); }),
   'gr-saida': id => saidaSiloForm(id), 'gr-termo': termometriaForm, 'gr-cap': capacidadeForm, 'gr-movs': movimentosDialog,

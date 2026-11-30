@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta8` — **Moega: um botão só, "Chegou carga".**
+- **Um formulário de cima para baixo:** 1. de onde vem (talhão ou terceiro; o produto vem da cultura do talhão) → 2. caminhão e pesos (a tara vem do cadastro do caminhão) → 3. amostra. O resultado aparece antes de registrar: carga, desconto, peso final em kg e sacas, e para onde vai (secador ou silo, pela umidade).
+- **Com a tara, o romaneio fecha na hora; sem a tara**, o caminhão fica no pátio e pesa vazio depois da descarga (botão "Pesar vazio").
+- **Nada da coleta de dados saiu:** data e hora, motorista, safra, contrato e descontos, contraprova e observações ficam em "mais opções". Grava igual aos formulários completos (mesmas contas, histórico, ticket e colheita do talhão).
+- Saíram da tela da Moega os botões "Chegada do caminhão", "Carga na moega" e "Tara do caminhão (vazio)" (o cadastro de caminhões e taras continua no quadro "Caminhões e taras"). O quadro do pátio só aparece quando tem caminhão esperando.
+- Bateria de grãos: 6 casos novos do "Chegou carga" (110 no total).
+
 `1.2.29-beta7` — **A cultura do plantio vai para o talhão.**
 - **Plantio:** a operação ganhou "Cultura plantada" e "Cultivar" (já vêm com as do talhão). Ao iniciar, salvar em andamento ou concluir, o talhão fica com a cultura, a cultivar e a safra; ao concluir, com a data de plantio. Plantio de outra cultura num talhão plantado há menos de 150 dias pede confirmação antes de trocar.
 - **Colheita:** "Cultura colhida"; se o talhão estava sem cultura, fica com a colhida.

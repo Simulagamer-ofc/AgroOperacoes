@@ -2643,3 +2643,10 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .edy-sec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
 .edy-tit{margin:12px 0 4px;font-size:1rem;color:var(--text)}
 .edy-oficial.estoque{border-left-color:#d97706}
+
+/* Chegou carga: resultado da carga enquanto digita */
+.carga-res{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel-2,var(--panel));margin:4px 0 2px}
+.carga-res b{font-size:1rem}.carga-res span{font-size:.86rem;color:var(--muted)}
+.carga-res.ok{border-color:color-mix(in srgb,var(--green) 55%,var(--line));background:color-mix(in srgb,var(--green) 9%,var(--panel))}
+.carga-res.patio{border-color:color-mix(in srgb,#e5a01a 60%,var(--line));background:color-mix(in srgb,#e5a01a 9%,var(--panel))}
+.carga-res.erro{border-color:var(--red,#d9534f)}
