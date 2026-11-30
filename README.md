@@ -7,7 +7,9 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 `1.2.29-beta10` — **Relatório de pesagem com dois totais.**
 - No topo, lado a lado: **Total sem desconto** (líquido = bruto − tara, em kg e sacas) e **Total com desconto** (final = líquido − descontos de umidade, impureza e outros, com o desconto em kg e %).
 - No fim da tabela, duas linhas de total (sem desconto e com desconto, com as sacas). Corrigido: no celular, ao rolar a tabela para o lado, o "Total" cobria o líquido.
-- No PDF, os mesmos dois totais (cartões e rodapé da tabela).
+- **PDF explica as duas somas:** botão "Emitir PDF" no relatório. O PDF traz a seção "As duas somas": o que é o total sem desconto (bruto − tara, com a água e a impureza da lavoura), o desconto (só o que passou do padrão do contrato, separado em umidade, impureza e outros) e o total com desconto (o peso que vale para estoque, venda e produtividade), mais um exemplo da conta com uma carga. Na tabela de cargas entrou a coluna de desconto e as duas linhas de total.
+- Na tela, "Como ler as duas somas" (toque para abrir) com a mesma explicação.
+- PDF: texto em negrito não passa mais da margem.
 - Bateria de grãos: 1 caso novo (116 no total).
 
 `1.2.29-beta9` — **Chegou carga: só o caminhão e o peso da balança.**

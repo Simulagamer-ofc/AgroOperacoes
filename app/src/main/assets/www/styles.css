@@ -2421,6 +2421,7 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .pes-totais{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}.pes-totais>div{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,transparent)}.pes-totais b{font-size:1.3rem}.pes-totais small{color:var(--muted);font-size:.75rem}.pes-totais .com{border:2px solid var(--green,#2f9e44)}
 .pes-tab .pes-total.com td{border-top:1px solid var(--line)}
 @media print{.pes-totais b{font-size:12pt}}
+.pes-explica{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px}.pes-explica summary{cursor:pointer}.pes-explica[open]{display:grid;gap:6px}.pes-explica p{margin-top:6px}@media print{.pes-explica{display:block}}.pes-explica p{margin:0;font-size:.88rem;line-height:1.4}.pes-explica .nota{color:var(--muted);font-size:.8rem}
 /* Talhão dividido (divisao.js) */
 .tdv-painel{display:grid;gap:12px;margin:0}
 .tdv-res-l{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:6px}

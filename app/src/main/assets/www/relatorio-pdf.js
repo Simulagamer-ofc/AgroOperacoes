@@ -158,11 +158,10 @@
         };
         if (garantir(22)) continuacao(); cab();
         linhas.forEach((ln, i) => {
-          fonte(8.3);
-          const partes = ln.map((v, k) => doc.splitTextToSize(texto(v), cols[k].w - 4));
+          const nTot = comTotal === true ? 1 : Number(comTotal) || 0, ehTotal = nTot > 0 && i >= linhas.length - nTot;
+          const partes = ln.map((v, k) => { fonte(8.3, !!cols[k].negrito || ehTotal); return doc.splitTextToSize(texto(v), cols[k].w - 4); }); // quebra com a mesma fonte (negrito é mais largo)
           const alt = Math.max(6.4, Math.max(...partes.map(p => p.length)) * 3.7 + 2.8);
           if (garantir(alt)) { continuacao(); cab(); }
-          const nTot = comTotal === true ? 1 : Number(comTotal) || 0, ehTotal = nTot > 0 && i >= linhas.length - nTot;
           if (ehTotal) { cor(COR.fundo, 'fill'); doc.rect(M, y, LARG, alt, 'F'); if (i === linhas.length - nTot) { cor(COR.verdeEsc, 'draw'); doc.setLineWidth(.4); doc.line(M, y, A4.l - M, y); } }
           else if (i % 2) { cor(COR.zebra, 'fill'); doc.rect(M, y, LARG, alt, 'F'); }
           let x = M;
