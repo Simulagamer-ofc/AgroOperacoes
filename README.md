@@ -4,6 +4,12 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta9` — **Chegou carga: só o caminhão e o peso da balança.**
+- **Toque no caminhão e digite o peso:** a tela mostra os caminhões (os da colheita de agora primeiro, com o talhão e a cultura embaixo da placa) e o campo "Peso da balança". Talhão, produto, motorista e tara vêm do caminhão e da colheita; o resultado (carga em kg e sacas) aparece na hora. Caminhão de fora: "Outro" e digita a placa.
+- **A amostra pode vir depois:** sem a umidade, a carga fica no pátio como "falta a amostra"; o botão "Lançar amostra" pede só umidade e impureza e fecha o romaneio (desconto, secador ou silo pela umidade, colheita do talhão). Se já tiver a amostra na hora, ela está em "mais opções" e o romaneio fecha direto.
+- Caminhão sem tara no cadastro continua indo ao pátio para pesar vazio depois da descarga.
+- Bateria de grãos: 2 casos novos (115 no total).
+
 `1.2.29-beta8` — **Moega: um botão só, "Chegou carga".**
 - **Escolha a colheita e só falta o peso:** na operação de colheita, marque em "+ Caminhões e outras máquinas da colheita" os caminhões que levam a safra. No "Chegou carga", a colheita em andamento aparece primeiro ("Colheita agora — Talhão X") e já vem escolhida quando há uma só: talhão, produto e caminhão (placa, motorista e tara) vêm juntos. Com um caminhão, ele já vem; com vários, um toque em "Qual caminhão chegou?". Fica só o peso cheio e a amostra (umidade e impureza, que fazem o desconto e escolhem secador ou silo).
 - **Dados do caminhão ficam salvos:** placa, motorista e tara ficam no cadastro "Caminhões e taras"; o caminhão novo ganha a tara sozinho na primeira pesagem e nas próximas não precisa digitar.
