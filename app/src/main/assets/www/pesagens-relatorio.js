@@ -27,21 +27,14 @@ function totaisPesagem(lista) {
     return a; }, {cargas: 0, bruto: 0, tara: 0, liq: 0, desc: 0, fin: 0, um: 0, liqU: 0, dUmid: 0, dImp: 0});
   return {...t, dOutros: Math.max(0, t.desc - t.dUmid - t.dImp), uMedia: t.liqU ? t.um / t.liqU : null};
 }
-/** Explicação das duas somas (tela e PDF): o que é cada total, de onde vem a diferença e um exemplo da conta. */
-function explicaTotais(t, lista) {
-  const pct = t.liq ? t.desc / t.liq * 100 : 0, uni = k => [...new Set(lista.map(r => numOuU(r[k])).filter(x => x != null))];
-  const uP = uni('umidadePadrao'), iP = uni('impurezaPadrao'), tabela = lista.some(r => r.metodoDesc === 'tabela'), balanco = lista.some(r => r.metodoDesc !== 'tabela');
-  const padrao = [uP.length === 1 ? `umidade ${n1(uP[0])}%` : uP.length ? 'umidade do contrato de cada carga' : '', iP.length === 1 ? `impureza ${n1(iP[0])}%` : iP.length ? 'impureza do contrato de cada carga' : ''].filter(Boolean).join(' e ');
-  const partes = [t.dUmid >= .5 ? `${n0(t.dUmid)} kg de umidade` : '', t.dImp >= .5 ? `${n0(t.dImp)} kg de impureza` : '', t.dOutros >= .5 ? `${n0(t.dOutros)} kg de outros descontos (quebra técnica e do comprador)` : ''].filter(Boolean);
-  const ex = lista.find(r => balanco && r.metodoDesc !== 'tabela' && (r.calc?.linhas || []).some(l => l.id === 'umidade' && l.descontoKg >= .5));
-  const exLiq = ex ? (Number(ex.pesoBruto) || 0) - (Number(ex.tara) || 0) : 0, exU = ex && (ex.calc.linhas.find(l => l.id === 'umidade'));
-  return {
-    sem: `Peso do grão como chegou na moega: peso bruto (${n0(t.bruto)} kg) menos a tara dos caminhões vazios (${n0(t.tara)} kg). Ainda tem a água e a impureza que o grão trouxe da lavoura${t.uMedia != null ? ` (umidade média ${n1(t.uMedia)}%)` : ''}.`,
-    desc: t.desc >= .5 ? `É a diferença entre as duas somas: só o que passou do padrão${padrao ? ` (${padrao})` : ''}. ${partes.length ? 'Foram ' + partes.join(', ') + '.' : ''} Grão dentro do padrão não tem desconto.` : `Nenhuma carga passou do padrão${padrao ? ` (${padrao})` : ''}: as duas somas são iguais.`,
-    com: `Mesmo grão corrigido para o padrão${padrao ? ` (${padrao})` : ''}: ${n0(t.liq)} - ${n0(t.desc)} kg = ${n0(t.fin)} kg (${sacas(t.fin)}${t.desc >= .5 ? `, ${n1(pct)}% a menos` : ''}). É o peso que vale para o estoque, a venda e a produtividade do talhão.`,
-    conta: ex && exU ? `Como se calcula (balanço de massa): peso final = líquido × (100 - umidade medida) ÷ (100 - umidade padrão). Exemplo, carga nº ${ex.numero}: ${n0(exLiq)} × (100 - ${n1(ex.umidade)}) ÷ (100 - ${n1(ex.umidadePadrao)}) = ${n0(exLiq - exU.descontoKg)} kg, desconto de ${n0(exU.descontoKg)} kg de água.${tabela ? ' Cargas pela tabela da cooperativa: % de desconto por ponto acima do padrão.' : ''}`
-      : tabela ? 'Como se calcula: tabela da cooperativa, um % de desconto por ponto de umidade e de impureza acima do padrão.' : ''
-  };
+/** Rodapé: por que o relatório tem duas somas (tela e PDF). */
+function porqueDuasSomas(t, lista) {
+  const uni = k => [...new Set(lista.map(r => numOuU(r[k])).filter(x => x != null))], uP = uni('umidadePadrao'), iP = uni('impurezaPadrao');
+  const padrao = [uP.length === 1 ? `umidade ${n1(uP[0])}%` : '', iP.length === 1 ? `impureza ${n1(iP[0])}%` : ''].filter(Boolean).join(' e ') || 'padrão do contrato de cada carga';
+  const motivo = [t.dUmid >= .5 ? 'umidade' : '', t.dImp >= .5 ? 'impureza' : '', t.dOutros >= .5 ? 'outros descontos' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1');
+  return `Por que duas somas: o total sem desconto (${n0(t.liq)} kg) é o peso que a balança mediu (bruto - tara), com a água e a impureza que o grão trouxe da lavoura. `
+    + (t.desc >= .5 ? `O total com desconto (${n0(t.fin)} kg) é o mesmo grão corrigido para o padrão (${padrao}): saem ${n0(t.desc)} kg de ${motivo || 'desconto'} acima do padrão. É o peso que vale para o estoque e a venda.`
+      : `Nenhuma carga passou do padrão (${padrao}), por isso as duas somas são iguais.`);
 }
 const relPesOrigem = r => r.dono === 'terceiro' ? (r.depositante || 'Terceiro') : fieldName(r.fieldId) || 'Próprio';
 const relPesTexto = f => [f.de || f.ate ? (f.de === f.ate ? fmtDate(f.de) : `${f.de ? fmtDate(f.de) : 'início'} a ${f.ate ? fmtDate(f.ate) : 'hoje'}`) : 'Todas as datas',
@@ -62,7 +55,6 @@ function telaPesagens() {
   <article class="card panel relatorio pes-rel"><header class="rel-head"><div><strong>Relatório de pesagem</strong><br><small>${esc(db.settings.farm || '')}</small></div><small>${esc(relPesTexto(relPes))}</small></header>
     <div class="pes-totais"><div><small>Total sem desconto</small><b>${n0(t.liq)} kg</b><small>${sacas(t.liq)} • bruto − tara</small></div>
       <div class="com"><small>Total com desconto</small><b>${n0(t.fin)} kg</b><small>${sacas(t.fin)} • ${t.desc > 0 ? `− ${n0(t.desc)} kg de desconto${t.liq ? ` (${n1(t.desc / t.liq * 100)}%)` : ''}` : 'sem desconto'}</small></div></div>
-    ${lista.length ? (() => { const x = explicaTotais(t, lista); return `<details class="pes-explica"><summary><b>Como ler as duas somas</b> (sem e com desconto)</summary><p><b>Sem desconto:</b> ${esc(x.sem)}</p><p><b>Descontos (− ${n0(t.desc)} kg):</b> ${esc(x.desc)}</p><p><b>Com desconto:</b> ${esc(x.com)}</p>${x.conta ? `<p class="nota">${esc(x.conta)}</p>` : ''}</details>`; })() : ''}
     <div class="pes-kpis">${[['Cargas', n0(t.cargas)], ['Peso bruto', n0(t.bruto) + ' kg'], ['Tara', '− ' + n0(t.tara) + ' kg'], ['Descontos', '− ' + n0(t.desc) + ' kg', t.uMedia != null ? `umidade média ${n1(t.uMedia)}%` : '']]
       .map(([r, v, d]) => `<div><small>${r}</small><b>${v}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('')}</div>
     ${lista.length ? `<div class="tbl-wrap"><table class="tbl pes-tab"><thead><tr><th>Nº</th><th>Placa</th><th class="num">Bruto (kg)</th><th class="num">Tara (kg)</th><th class="num">Líquido (kg)</th><th class="num">Final (kg)</th><th class="num">Umid.</th><th class="num">Desc. (kg)</th><th>Produto</th><th>Origem</th></tr></thead><tbody>
@@ -72,7 +64,8 @@ function telaPesagens() {
       <tr class="pes-total"><td><b>Total</b><small class="pes-hora">sem desconto</small></td><td><small class="pes-hora">${t.cargas} ${t.cargas === 1 ? 'carga' : 'cargas'}</small></td><td class="num"><b>${n0(t.bruto)}</b></td><td class="num"><b>${n0(t.tara)}</b></td><td class="num"><b>${n0(t.liq)}</b></td><td class="num">—</td><td class="num"><b>${t.uMedia != null ? n1(t.uMedia) + '%' : '—'}</b></td><td class="num">—</td><td colspan="2"><b>${sacas(t.liq)}</b></td></tr>
       <tr class="pes-total com"><td><b>Total</b><small class="pes-hora">com desconto</small></td><td></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"><b>${n0(t.fin)}</b></td><td class="num"></td><td class="num"><b>− ${n0(t.desc)}</b></td><td colspan="2"><b>${sacas(t.fin)}</b></td></tr>
     </tbody></table></div>
-    <p class="nota">Sem desconto = líquido (bruto − tara). Com desconto = final (líquido − descontos de umidade e impureza acima do padrão, e outros). ${lista.some(r => r.taraCadastrada) ? '* Tara cadastrada do caminhão (uma pesagem só). ' : ''}Umidade do total: média ponderada pelo líquido. Toque na carga para abrir o romaneio.</p>
+    <p class="nota pes-porque">${esc(porqueDuasSomas(t, lista))}</p>
+    <p class="nota">${lista.some(r => r.taraCadastrada) ? '* Tara cadastrada do caminhão (uma pesagem só). ' : ''}Umidade do total: média ponderada pelo líquido. Toque na carga para abrir o romaneio.</p>
     ${porProd.length > 1 ? `<h3>Por produto</h3><table class="tbl"><thead><tr><th>Produto</th><th class="num">Cargas</th><th class="num">Bruto (kg)</th><th class="num">Tara (kg)</th><th class="num">Líquido (kg)</th><th class="num">Final (kg)</th><th class="num">Sacas</th></tr></thead><tbody>
       ${porProd.map(p => `<tr><td>${esc(p.nome)}</td><td class="num">${p.cargas}</td><td class="num">${n0(p.bruto)}</td><td class="num">${n0(p.tara)}</td><td class="num">${n0(p.liq)}</td><td class="num">${n0(p.fin)}</td><td class="num">${sacas(p.fin)}</td></tr>`).join('')}</tbody></table>` : ''}`
     : `<p class="nota">Nenhuma carga pesada ${relPes.de || relPes.ate ? 'neste período' : 'ainda'}.</p>`}
@@ -87,17 +80,13 @@ function gerarPdfPesagem(enviar = false) {
   P.secao('Resumo');
   P.cartoes([['Cargas', n0(t.cargas), t.uMedia != null ? `umidade média ${n1(t.uMedia)}%` : ''], ['Peso bruto', n0(t.bruto) + ' kg', ''], ['Tara', n0(t.tara) + ' kg', 'caminhões vazios'],
     ['Total sem desconto', n0(t.liq) + ' kg', `${sacas(t.liq)} (bruto - tara)`], ['Descontos', n0(t.desc) + ' kg', t.liq ? `${n1(t.desc / t.liq * 100)}% do líquido` : ''], ['Total com desconto', n0(t.fin) + ' kg', sacas(t.fin)]]);
-  const x = explicaTotais(t, lista);
-  P.secao('As duas somas', 'o que é cada total e de onde vem a diferença');
-  P.tabela([{t: 'Total', w: 1.5, negrito: true}, {t: 'Peso', w: 1.35, dir: true}, {t: 'O que é', w: 4.6}],
-    [['Sem desconto', `${n0(t.liq)} kg\n${sacas(t.liq)}`, x.sem], ['Descontos', `- ${n0(t.desc)} kg\n${t.liq ? n1(t.desc / t.liq * 100) + '%' : ''}`, x.desc], ['Com desconto', `${n0(t.fin)} kg\n${sacas(t.fin)}`, x.com]], {total: 1});
-  if (x.conta) P.nota(x.conta);
   P.secao('Cargas', 'Sem desconto = líquido (bruto - tara) | Com desconto = final (líquido - descontos)');
   P.tabela([{t: 'Nº', w: .9}, {t: 'Data', w: 1.55}, {t: 'Placa', w: 1.3}, {t: 'Produto', w: 1.4}, {t: 'Bruto', w: 1.25, dir: true}, {t: 'Tara', w: 1.25, dir: true}, {t: 'Líquido', w: 1.3, dir: true, negrito: true}, {t: 'Umid.', w: .9, dir: true}, {t: 'Desc.', w: 1.05, dir: true}, {t: 'Final', w: 1.3, dir: true}],
     [...lista.map(r => [String(r.numero), `${fmtDate(r.date).slice(0, 5)} ${r.time || ''}`, r.placa || '-', nomeProd(r.produto, r.produtoNome), n0(r.pesoBruto), n0(r.tara) + (r.taraCadastrada ? '*' : ''),
       n0((Number(r.pesoBruto) || 0) - (Number(r.tara) || 0)), r.umidade !== '' && r.umidade != null ? n1(r.umidade) + '%' : '-', n0(r.calc?.descontoKg || 0), n0(r.calc?.pesoFinal || 0)]),
      ['Total', 'sem desc.', `${t.cargas} ${t.cargas === 1 ? 'carga' : 'cargas'}`, sacas(t.liq), n0(t.bruto), n0(t.tara), n0(t.liq), t.uMedia != null ? n1(t.uMedia) + '%' : '-', '-', '-'],
      ['Total', 'com desc.', '', sacas(t.fin), '', '', '', '', '- ' + n0(t.desc), n0(t.fin)]], {total: 2});
+  P.nota(porqueDuasSomas(t, lista));
   if (lista.some(r => r.taraCadastrada)) P.nota('* Tara cadastrada do caminhão (uma pesagem só).');
   const porProd = Object.values(lista.reduce((m, r) => { const k = nomeProd(r.produto, r.produtoNome); (m[k] ||= {nome: k, lista: []}).lista.push(r); return m; }, {}));
   if (porProd.length > 1) {
