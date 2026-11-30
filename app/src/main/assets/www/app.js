@@ -473,6 +473,8 @@ function operationForm(op = {}) {
       if (v.status === 'Concluída' && typeof opAreaAcima === 'function') { const ac = opAreaAcima({...op, ...v}, v.area); if (ac) return ac; }
       // Programar em vários talhões de uma vez: uma operação para cada talhão marcado
       const outros = !op.id && v.status === 'Programada' && c.talhao === 'sim' && v.fieldId ? $$('[data-op-talhoes] input:checked', dialog).map(x => x.value).filter(id => id !== v.fieldId) : [];
+      const boxM = $('[data-op-maqs]', dialog);
+      v.maquinas = boxM && !boxM.hidden ? $$('input:checked', boxM).map(x => x.value).filter(id => id && id !== v.machineId) : [];
       const item = {...op, ...v, id: op.id || uid(), createdAt: op.createdAt || new Date().toISOString()};
       // Produtos da operação (aplicação, adubação, plantio, tratamento de sementes)
       const errProd = typeof prodAoSalvarOp === 'function' ? prodAoSalvarOp(item, op) : ''; if (errProd) return errProd;
@@ -536,6 +538,25 @@ function operationForm(op = {}) {
     const verTalhoes = () => { if (!box.isConnected) return; const fld = campo('fieldId'), st = $('#f_status', dialog)?.value; box.hidden = !fld || fld.hidden || !!fld.classList.contains('sem-tipo') || st !== 'Programada';
       $$('input', box).forEach(x => { const eu = x.value === $('#f_fieldId', dialog)?.value; x.disabled = eu; x.closest('label').hidden = eu; }); contar(); };
     ['#f_type', '#f_fieldId', '#f_status'].forEach(q => $(q, dialog)?.addEventListener('change', () => setTimeout(verTalhoes, 0))); verTalhoes();
+  }
+  // Outras máquinas na operação (ex.: na colheita, a colheitadeira + os caminhões e o trator com graneleiro).
+  // Os caminhões marcados aparecem sozinhos na moega ao escolher esta colheita: placa, motorista e tara já vêm.
+  const extras = db.machines.filter(m => m.state !== 'Inativa' && !['Implemento', ...TIPOS_GRAOS_EQUIP].includes(m.type))
+    .sort((a, b) => Number(b.type === 'Caminhão') - Number(a.type === 'Caminhão') || String(a.name).localeCompare(String(b.name), 'pt-BR', {numeric: true}));
+  if (extras.length > 1) {
+    const marcadas = new Set(op.maquinas || []), box = Object.assign(document.createElement('details'), {className: 'field full op-talhoes op-maqs'}); box.dataset.opMaqs = '';
+    if (marcadas.size) box.open = true;
+    box.innerHTML = `<summary><span data-op-maqs-rot>+ Outras máquinas na operação</span> <small data-op-maqs-n></small></summary><div class="op-talhoes-lista">${extras.map(m => `<label class="pce-mod"><input type="checkbox" value="${esc(m.id)}" ${marcadas.has(m.id) ? 'checked' : ''}><span><b>${esc(m.name)}</b><small>${esc([m.type, m.placa].filter(Boolean).join(' • '))}</small></span></label>`).join('')}</div><span class="hint" data-op-maqs-dica></span>`;
+    campo('machineId')?.after(box);
+    const verMaqs = () => { if (!box.isConnected) return; const t = tipo?.value || '', fld = campo('machineId'), prin = $('#f_machineId', dialog)?.value;
+      if (fld && box.previousElementSibling !== fld) fld.after(box); // a ordem dos campos muda com o tipo: fica logo abaixo da máquina principal
+      box.hidden = !t || !fld || fld.hidden || camposDaOp(t).talhao === 'nao';
+      const col = /^colheita/i.test(t); $('[data-op-maqs-rot]', box).textContent = col ? '+ Caminhões e outras máquinas da colheita' : '+ Outras máquinas na operação';
+      $('[data-op-maqs-dica]', box).textContent = col ? 'Marque os caminhões que levam a colheita: na moega, ao escolher esta colheita, o caminhão já vem com placa, motorista e tara — só falta o peso.' : 'Para registrar todas as máquinas que trabalharam juntas.';
+      $$('input', box).forEach(x => { const eu = x.value === prin; x.disabled = eu; x.closest('label').hidden = eu; });
+      const n = $$('input:checked', box).filter(x => !x.disabled).length; $('[data-op-maqs-n]', box).textContent = n ? `(${n} marcada${n > 1 ? 's' : ''})` : ''; };
+    box.addEventListener('change', verMaqs);
+    ['#f_type', '#f_machineId'].forEach(q => $(q, dialog)?.addEventListener('change', () => setTimeout(verMaqs, 0))); verMaqs(); setTimeout(verMaqs, 0);
   }
   // Trocou o talhão: a cultura e a cultivar vêm do talhão novo (se a pessoa não tinha escrito outra)
   let culturaAuto = $('#f_cultura', dialog)?.value || '', cultivarAuto = $('#f_cultivar', dialog)?.value || '';
@@ -957,7 +978,7 @@ function operationRow(o, actions = true) {
   const horas = Number(o.km) > 0 ? `${num(o.km)} km` : Number(o.horas) > 0 ? `${um1(o.horas)} h${Number(o.area) > 0 && opTemArea(o) ? ` (${um1(o.area / o.horas)} ha/h)` : Number(o.kg) > 0 ? ` (${num(o.kg / o.horas)} kg/h)` : ''}` : '';
   const por = typeof quemLancou === 'function' ? quemLancou(o) : '';
   const prev = typeof duracaoPrevista === 'function' ? duracaoPrevista(o) : null, custo = typeof custoOperacao === 'function' ? custoOperacao(o) : null;
-  const parts = [fmtDate(o.date) + (o.time ? ' ' + o.time : ''), [machineName(o.machineId), machineName(o.implementoId)].filter(Boolean).join(' + '), o.area && opTemArea(o) ? `${num(o.area)} ha` : '', Number(o.kg) > 0 ? `${num(o.kg)} kg` : '', o.produtos?.length && typeof prodResumo === 'function' ? '🧪 ' + prodResumo(o) : '', horas, prev ? `previsto ~${um1(prev.horas)} h` : '', custo ? `máquina ≈ R$ ${num(custo, 0)}` : '', o.operator, o.notes, por ? 'lançado por ' + por : ''].filter(Boolean);
+  const parts = [fmtDate(o.date) + (o.time ? ' ' + o.time : ''), [machineName(o.machineId), machineName(o.implementoId), ...(o.maquinas || []).map(machineName)].filter(Boolean).join(' + '), o.area && opTemArea(o) ? `${num(o.area)} ha` : '', Number(o.kg) > 0 ? `${num(o.kg)} kg` : '', o.produtos?.length && typeof prodResumo === 'function' ? '🧪 ' + prodResumo(o) : '', horas, prev ? `previsto ~${um1(prev.horas)} h` : '', custo ? `máquina ≈ R$ ${num(custo, 0)}` : '', o.operator, o.notes, por ? 'lançado por ' + por : ''].filter(Boolean);
   const acts = !actions ? chip(o.status, color) : `<div class="row-actions">${chip(o.status, color)}${o.status === 'Programada' ? mini('▶ Iniciar', 'op-start', o.id) : ''}${o.status === 'Em andamento' ? mini('✓ Concluir', 'op-done', o.id, 'ok') : ''}${mini('Editar', 'op-edit', o.id)}${mini('Excluir', 'op-del', o.id, 'del')}</div>`;
   return `<div class="row"><span class="status ${color === 'gray' ? 'green' : color}"></span><div><strong>${esc(o.type)} — ${esc(opPlace(o))}</strong><small>${esc(parts.join(' • '))}</small></div>${acts}</div>`;
 }
@@ -1271,7 +1292,7 @@ function restoreBackup(text) {
 }
 
 const CSV_DEFS = {
-  operations: ['operacoes', [['Data', o => fmtDate(o.date)], ['Hora', o => o.time], ['Tipo', o => o.type], ['Local', opPlace], ['Máquina', o => machineName(o.machineId)], ['Área (ha)', o => opTemArea(o) ? o.area : ''], ['Sementes (kg)', o => o.kg], ['Operador', o => o.operator], ['Situação', o => o.status], ['Observações', o => o.notes]], db => db.operations.slice().sort(byDateDesc)],
+  operations: ['operacoes', [['Data', o => fmtDate(o.date)], ['Hora', o => o.time], ['Tipo', o => o.type], ['Local', opPlace], ['Máquina', o => machineName(o.machineId)], ['Outras máquinas', o => (o.maquinas || []).map(machineName).filter(Boolean).join(', ')], ['Área (ha)', o => opTemArea(o) ? o.area : ''], ['Sementes (kg)', o => o.kg], ['Operador', o => o.operator], ['Situação', o => o.status], ['Observações', o => o.notes]], db => db.operations.slice().sort(byDateDesc)],
   stock: ['estoque', [['Item', s => s.name], ['Categoria', s => s.category], ['Saldo', s => s.qty], ['Unidade', s => s.unit], ['Mínimo', s => s.min], ['Local', s => s.location], ['Custo médio (R$/un)', s => custoMedio(s) ?? ''], ['Valor em estoque (R$)', s => custoMedio(s) != null ? Math.round(custoMedio(s) * Number(s.qty || 0) * 100) / 100 : '']], db => db.stock]
 };
 function exportCsv(kind) {

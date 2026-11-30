@@ -308,8 +308,8 @@
    "id": "SEC-13",
    "mod": "Secador",
    "desc": "Leitura anotada após a meia-noite para um horário \"à frente\" do relógio fica no dia anterior",
-   "esperado": "2026-11-27 23:00",
-   "obtido": "2026-11-27 23:00",
+   "esperado": "2026-11-29 14:00",
+   "obtido": "2026-11-29 14:00",
    "ok": true
   },
   {
@@ -485,7 +485,7 @@
    "mod": "Silos",
    "desc": "Silo em expurgo (120 h de exposição): movimentação pede confirmação de liberação",
    "esperado": "bloqueia e avisa",
-   "obtido": "[!] Silo em expurgo até 03/12/2026 20:00 (Fosfina (fosfeto de alumínio)): não abrir nem movimentar antes do fim da exposição. Toque em registrar de novo só se a liberação já foi feita.",
+   "obtido": "[!] Silo em expurgo até 05/12/2026 11:00 (Fosfina (fosfeto de alumínio)): não abrir nem movimentar antes do fim da exposição. Toque em registrar de novo só se a liberação já foi feita.",
    "ok": true
   },
   {
@@ -589,7 +589,7 @@
    "mod": "Pátio",
    "desc": "Mesma placa não pode chegar de novo enquanto está no pátio",
    "esperado": "bloqueia e avisa",
-   "obtido": "[!] A placa IXB4F10 já está no pátio desde 28/11/2026 07:15 (51.340 kg). Feche a pesagem dela antes.",
+   "obtido": "[!] A placa IXB4F10 já está no pátio desde 30/11/2026 07:15 (51.340 kg). Feche a pesagem dela antes.",
    "ok": true
   },
   {
@@ -825,6 +825,78 @@
    "ok": true
   },
   {
+   "id": "CAR-01",
+   "mod": "Chegou carga",
+   "desc": "Talhão de milho, tara digitada, umidade 18%: romaneio fechado na hora, produto pela cultura do talhão, destino escolhido pela umidade (secador), vira colheita do talhão",
+   "esperado": "milho • 30.358 kg • secador • colheita do Talhão 03 — Capão",
+   "obtido": "milho • 30.358 kg • secador • colheita do Talhão 03 — Capão",
+   "ok": true
+  },
+  {
+   "id": "CAR-02",
+   "mod": "Chegou carga",
+   "desc": "Soja seca (13%) sem escolher o destino: vai direto ao silo, sem desconto de umidade",
+   "esperado": "silo • 34.500 kg",
+   "obtido": "silo • 34.500 kg",
+   "ok": true
+  },
+  {
+   "id": "CAR-03",
+   "mod": "Chegou carga",
+   "desc": "Sem a tara: o caminhão fica no pátio (cheio) esperando pesar vazio; nenhum romaneio ainda",
+   "esperado": "CAR-3C03 no pátio • 49.800 kg • 0 romaneio novo",
+   "obtido": "CAR-3C03 no pátio • 49.800 kg • 0 romaneio novo",
+   "ok": true
+  },
+  {
+   "id": "CAR-04",
+   "mod": "Chegou carga",
+   "desc": "Sem origem (campo obrigatório), terceiro sem nome e pátio sem placa: não grava e diz o que falta",
+   "esperado": "3 recusados com aviso",
+   "obtido": "3 recusados • campo inválido / [!] Informe o nome do terceiro dono da carga / [!] Informe a placa: sem a tara, o caminhão fica no pátio esperando pesar vazio",
+   "ok": true
+  },
+  {
+   "id": "CAR-05",
+   "mod": "Chegou carga",
+   "desc": "Carga de terceiro: dono terceiro com o nome, sem colheita da fazenda",
+   "esperado": "terceiro • Agropecuária Lima • sem colheita",
+   "obtido": "terceiro • Agropecuária Lima • sem colheita",
+   "ok": true
+  },
+  {
+   "id": "CAR-07",
+   "mod": "Chegou carga",
+   "desc": "Operação de colheita com mais máquinas: colheitadeira + caminhão marcado em \"Caminhões e outras máquinas da colheita\"",
+   "esperado": "Colheitadeira S700 + Caminhão Volvo",
+   "obtido": "Colheitadeira S700 + Caminhão Volvo",
+   "ok": true
+  },
+  {
+   "id": "CAR-08",
+   "mod": "Chegou carga",
+   "desc": "Uma colheita acontecendo: já vem escolhida, com o caminhão dela (placa e tara do cadastro) escondidos; preenchendo só o peso e a amostra, o romaneio fecha com a tara cadastrada",
+   "esperado": "op:mx3c7banwwh0u • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "obtido": "op:mx3c7banwwh0u • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "ok": true
+  },
+  {
+   "id": "CAR-09",
+   "mod": "Chegou carga",
+   "desc": "Dois caminhões na colheita: sem tocar no caminhão não grava; tocando no JAA-1B22 vem a tara dele",
+   "esperado": "recusado • 16100 • 34.900 kg",
+   "obtido": "recusado • 16100 • 34.900 kg JAA-1B22",
+   "ok": true
+  },
+  {
+   "id": "CAR-06",
+   "mod": "Chegou carga",
+   "desc": "Moega com um botão só para lançar: \"+ Chegou carga\" (sem \"Chegada do caminhão\" e \"Carga na moega\")",
+   "esperado": "um botão",
+   "obtido": "um botão",
+   "ok": true
+  },
+  {
    "id": "VOL-06",
    "mod": "Telas",
    "desc": "Painel, Moega, Secador, Silos, Terceiros e Relatório da safra abrem com o volume da safra",
@@ -834,9 +906,9 @@
   }
  ],
  "resumoSafra": {
-  "cargas": 152,
-  "liquidoT": 5457.748,
-  "finalT": 5145.282184000003,
+  "cargas": 157,
+  "liquidoT": 5623.718,
+  "finalT": 5309.6097130000035,
   "lotes": 22,
   "secoT": 4822.6764367816095,
   "aguaT": 333.52356321839096,
@@ -846,8 +918,8 @@
     "nome": "Silo 01 — soja",
     "saldoT": 824.9160804597701,
     "cap": 3000,
-    "ocup": 27.497202681992338,
-    "u": 12.99205550542093
+    "ocup": 31.962869348659,
+    "u": 12.993085620195265
    },
    {
     "nome": "Silo 02 — soja",
@@ -872,6 +944,6 @@
    }
   ]
  },
- "versao": "v1.2.29-beta1",
+ "versao": "v1.2.29-beta8",
  "errosJs": []
 }
