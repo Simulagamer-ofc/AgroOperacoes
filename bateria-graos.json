@@ -308,8 +308,8 @@
    "id": "SEC-13",
    "mod": "Secador",
    "desc": "Leitura anotada após a meia-noite para um horário \"à frente\" do relógio fica no dia anterior",
-   "esperado": "2026-11-29 14:00",
-   "obtido": "2026-11-29 14:00",
+   "esperado": "2026-11-29 19:00",
+   "obtido": "2026-11-29 19:00",
    "ok": true
   },
   {
@@ -485,7 +485,7 @@
    "mod": "Silos",
    "desc": "Silo em expurgo (120 h de exposição): movimentação pede confirmação de liberação",
    "esperado": "bloqueia e avisa",
-   "obtido": "[!] Silo em expurgo até 05/12/2026 11:00 (Fosfina (fosfeto de alumínio)): não abrir nem movimentar antes do fim da exposição. Toque em registrar de novo só se a liberação já foi feita.",
+   "obtido": "[!] Silo em expurgo até 05/12/2026 16:00 (Fosfina (fosfeto de alumínio)): não abrir nem movimentar antes do fim da exposição. Toque em registrar de novo só se a liberação já foi feita.",
    "ok": true
   },
   {
@@ -741,7 +741,7 @@
    "mod": "Volume",
    "desc": "Desempenho: lançar as 140 cargas pelo formulário no navegador",
    "esperado": "menos de 1 s por carga",
-   "obtido": "0,07 s por carga (9,1 s no total)",
+   "obtido": "0,07 s por carga (9,3 s no total)",
    "ok": true
   },
   {
@@ -798,6 +798,14 @@
    "desc": "Relatório de pesagem: uma linha por carga e total = soma do bruto, da tara e do líquido (bruto − tara)",
    "esperado": "152 linhas • bruto 7.922.211 • tara 2.464.463 • líquido 5.457.748",
    "obtido": "152 linhas • bruto 7.922.211 • tara 2.464.463 • líquido 5.457.748",
+   "ok": true
+  },
+  {
+   "id": "REL-03",
+   "mod": "Relatório",
+   "desc": "Dois totais: sem desconto (líquido) e com desconto (final = líquido − descontos), na tela e no rodapé da tabela",
+   "esperado": "sem 5.457.748 • com 5.145.282 • 2 linhas de total",
+   "obtido": "sem 5.457.748 • com 5.145.282 • 2 linhas de total",
    "ok": true
   },
   {
@@ -876,8 +884,8 @@
    "id": "CAR-08",
    "mod": "Chegou carga",
    "desc": "Uma colheita acontecendo: já vem escolhida, com o caminhão dela (placa e tara do cadastro) escondidos; preenchendo só o peso e a amostra, o romaneio fecha com a tara cadastrada",
-   "esperado": "op:mx3d58cgnac7n • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
-   "obtido": "op:mx3d58cgnac7n • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "esperado": "op:mx3nrofcam9t1 • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "obtido": "op:mx3nrofcam9t1 • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
    "ok": true
   },
   {
@@ -960,6 +968,6 @@
    }
   ]
  },
- "versao": "v1.2.29-beta8",
+ "versao": "v1.2.29-beta10",
  "errosJs": []
 }
