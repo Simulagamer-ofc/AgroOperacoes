@@ -116,9 +116,7 @@ function iniTelaCheia(on) {
 
 function iniCentralizar(animar) {
   const m = iniMapa; if (!m) return;
-  // a faixa "No campo agora" fica por cima do mapa, embaixo: deixa espaço para ela não cobrir os talhões
-  const faixa = !m.el.classList.contains('cheio') && document.querySelector('.i2-faz-desenho .i2-nocampo') ? 40 : 0;
-  if (m.limites?.isValid?.()) m.mapa.fitBounds(m.limites, {paddingTopLeft: [24, 24], paddingBottomRight: [44, 24 + faixa], maxZoom: 17, animate: !!animar});
+  if (m.limites?.isValid?.()) m.mapa.fitBounds(m.limites, {paddingTopLeft: [24, 24], paddingBottomRight: [44, 24], maxZoom: 17, animate: !!animar});
   else if (m.centro) m.mapa.setView(m.centro, m.zoom, {animate: !!animar});
 }
 

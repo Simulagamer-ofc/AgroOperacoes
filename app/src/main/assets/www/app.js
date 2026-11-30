@@ -400,6 +400,34 @@ const maquinaAusente = id => { const m = find('machines', id); return m ? `${m.n
 const stockOptions = () => db.stock.map(s => ({value: s.id, label: `${s.name} — ${num(s.qty)} ${s.unit}`}));
 
 let avisoColheitaOk = '';
+// ---------- Cultura pelo plantio e pela colheita ----------
+const opPlantio = t => /^(plantio|replantio|semeadura)/i.test(String(t || ''));
+const opComCultura = t => opPlantio(t) || /^colheita/i.test(String(t || ''));
+/** Plantio em cima de outra cultura plantada há menos de 150 dias: confirma antes de trocar a cultura do talhão. */
+const culturaIgual = (a, b) => (typeof culturaNorm === 'function' ? culturaNorm(a) === culturaNorm(b) : String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase());
+function culturaTrocaAviso(o) {
+  const f = find('fields', o.fieldId), cu = typeof culturaCanon === 'function' ? culturaCanon(o.cultura) : String(o.cultura || '').trim();
+  if (!f || !cu || !opPlantio(o.type) || !f.crop || culturaIgual(f.crop, cu) || !f.plantingDate) return '';
+  if (diasEntreAuto(f.plantingDate, o.date || today()) > 150) return ''; // safra nova
+  return typeof pedirConfirmacao === 'function' ? pedirConfirmacao(`cult|${f.id}|${cu}`, `${f.name} está com ${f.crop} plantada em ${fmtDate(f.plantingDate)}: a cultura do talhão vai mudar para ${cu}`) : '';
+}
+/** Plantio (em andamento ou concluído): a cultura, a cultivar e a safra vão para o talhão; ao concluir, a data de plantio.
+ *  Colheita: se o talhão estava sem cultura, fica com a colhida. */
+function culturaNoTalhao(o) {
+  const f = o.fieldId && find('fields', o.fieldId), cu = typeof culturaCanon === 'function' ? culturaCanon(o.cultura) : String(o.cultura || '').trim();
+  if (!f || !cu || !opComCultura(o.type)) return;
+  const antes = JSON.stringify([f.crop, f.cultivar, f.season, f.plantingDate]), data = o.date || today();
+  const cicloNovo = !f.plantingDate || diasEntreAuto(f.plantingDate, data) > 150;
+  if (opPlantio(o.type)) {
+    const trocou = !f.crop || !culturaIgual(f.crop, cu);
+    if (trocou || cicloNovo) { f.plantingDate = ''; f.ciclo = ''; if (trocou && !o.cultivar) f.cultivar = ''; } // outra cultura ou safra nova: o plantio começa de novo
+    f.crop = cu; if (o.cultivar) f.cultivar = String(o.cultivar).trim();
+    if (cicloNovo || trocou || !f.season) { const sf = typeof safraDaData === 'function' ? safraDaData(data, f.season || '') : ''; if (sf) f.season = sf; }
+    if (o.status === 'Concluída' && !f.plantingDate) f.plantingDate = data;
+  } else if (!f.crop) { f.crop = cu; if (!f.season && typeof safraDaData === 'function') f.season = safraDaData(data); }
+  if (JSON.stringify([f.crop, f.cultivar, f.season, f.plantingDate]) !== antes) { save(); setTimeout(() => showToast(`${f.name}: ${f.crop}${f.cultivar ? ' • ' + f.cultivar : ''}${f.season ? ' • safra ' + f.season : ''}`), 2600); }
+}
+
 function operationForm(op = {}) {
   avisoColheitaOk = '';
   const travada = typeof confTravada === 'function' ? confTravada(op) : ''; if (travada) { showToast(travada, true); return; }
@@ -408,12 +436,15 @@ function operationForm(op = {}) {
   const tipoIni = op.type || null; // operação nova: o tipo vem vazio e o resto só aparece depois de escolher
   openForm({form: 'op', editando: !!op.id,
     title: op.id ? 'Editar operação' : 'Nova operação',
-    values: {date: today(), time: nowTime(), status: 'Programada', ...op},
+    values: {date: today(), time: nowTime(), status: 'Programada', ...op, cultura: op.cultura ?? (find('fields', op.fieldId)?.crop || ''), cultivar: op.cultivar ?? (find('fields', op.fieldId)?.cultivar || '')},
     fields: [
       {k: 'type', label: 'Tipo de operação', type: 'select', options: [...(op.type ? [] : [{value: '', label: 'Escolha o tipo…'}]), ...OP_TYPES], required: true, full: true},
       {k: 'machineId', label: 'Máquina', type: 'select', options: () => machineOptions(tipoIni, op.machineId), labelAusente: maquinaAusente},
       {k: 'fieldId', label: 'Talhão', type: 'select', options: fieldOptions, hint: db.fields.length ? '' : 'Cadastre talhões para selecioná-los aqui'},
       {k: 'place', label: 'Local (sem talhão)', placeholder: 'Ex.: Unidade de beneficiamento'},
+      // Plantio e colheita: a cultura vai para o talhão (o mapa e os relatórios mostram na hora)
+      {k: 'cultura', label: 'Cultura', placeholder: 'Ex.: Soja', sugestoes: () => typeof culturasUsadas === 'function' ? culturasUsadas() : [], canon: true},
+      {k: 'cultivar', label: 'Cultivar', placeholder: 'Ex.: BMX Zeus (opcional)'},
       ...(typeof implementoOptions === 'function' ? [{k: 'implementoId', label: 'Implemento', type: 'select', options: () => implementoOptions(tipoIni), labelAusente: maquinaAusente, hint: db.machines.some(m => m.type === 'Implemento') ? ' ' : 'Nenhum implemento cadastrado: cadastre em Máquinas → Implementos.'}] : []),
       {k: 'date', label: 'Data', type: 'date', required: true},
       {k: 'time', label: 'Horário', type: 'time'},
@@ -429,6 +460,8 @@ function operationForm(op = {}) {
       // Limpa o que não vale para o tipo (campos escondidos não são gravados)
       if (c.talhao === 'nao') v.fieldId = ''; if (!c.local || (c.talhao === 'sim' && v.fieldId)) v.place = '';
       if (!c.implemento) v.implementoId = ''; if (!c.area) v.area = ''; if (!c.kg) v.kg = '';
+      if (!opComCultura(v.type) || !v.fieldId) { v.cultura = ''; v.cultivar = ''; } else if (!opPlantio(v.type)) v.cultivar = '';
+      if (opComCultura(v.type) && v.fieldId && v.status !== 'Programada') { const tc = culturaTrocaAviso({...op, ...v}); if (tc) return tc; }
       if (c.obrig && !v.machineId) return `Informe ${c.maquina === 'Máquina' ? 'a máquina' : EQUIP_DA_OP[v.type] ? 'o equipamento: ' + c.maquina.toLowerCase() : 'a máquina'}`;
       if (c.talhao === 'sim' && !v.fieldId && !v.place) return 'Informe o talhão ou o local da operação';
       if (OP_COM_KG.includes(v.type) && !v.place && !v.machineId) return 'Informe o local ou a máquina';
@@ -444,6 +477,7 @@ function operationForm(op = {}) {
       // Produtos da operação (aplicação, adubação, plantio, tratamento de sementes)
       const errProd = typeof prodAoSalvarOp === 'function' ? prodAoSalvarOp(item, op) : ''; if (errProd) return errProd;
       upsert('operations', item);
+      if (item.status !== 'Programada') culturaNoTalhao(item);
       outros.forEach(fid => { const f = find('fields', fid); if (!f) return;
         db.operations.push({...JSON.parse(JSON.stringify(item)), id: uid(), fieldId: fid, place: '', area: c.area && item.area !== '' && item.area != null && Number(f.area) > 0 ? Number(f.area) : '', createdAt: new Date().toISOString()}); });
       if (outros.length) save();
@@ -473,6 +507,8 @@ function operationForm(op = {}) {
     campo('place').hidden = !c.local || (c.talhao === 'sim' && temTalhao);
     rotulo('place', c.local || 'Local');
     campo('area').hidden = !c.area; campo('kg').hidden = !c.kg;
+    campo('cultura').hidden = !opComCultura(t) || c.talhao === 'nao'; campo('cultivar').hidden = !opPlantio(t) || c.talhao === 'nao';
+    rotulo('cultura', opPlantio(t) ? 'Cultura plantada' : 'Cultura colhida');
     // Na unidade de grãos e na manutenção o equipamento vem primeiro; no campo, o talhão
     const fm = campo('machineId'), im0 = campo('implementoId');
     if (c.obrig) campo('type').after(fm); else campo('place').after(fm);
@@ -501,6 +537,10 @@ function operationForm(op = {}) {
       $$('input', box).forEach(x => { const eu = x.value === $('#f_fieldId', dialog)?.value; x.disabled = eu; x.closest('label').hidden = eu; }); contar(); };
     ['#f_type', '#f_fieldId', '#f_status'].forEach(q => $(q, dialog)?.addEventListener('change', () => setTimeout(verTalhoes, 0))); verTalhoes();
   }
+  // Trocou o talhão: a cultura e a cultivar vêm do talhão novo (se a pessoa não tinha escrito outra)
+  let culturaAuto = $('#f_cultura', dialog)?.value || '', cultivarAuto = $('#f_cultivar', dialog)?.value || '';
+  $('#f_fieldId', dialog)?.addEventListener('change', e => { const f = find('fields', e.target.value), cu = $('#f_cultura', dialog), cv = $('#f_cultivar', dialog);
+    if (cu && cu.value === culturaAuto) { cu.value = culturaAuto = f?.crop || ''; } if (cv && cv.value === cultivarAuto) { cv.value = cultivarAuto = f?.cultivar || ''; } });
   if (tipo) { tipo.addEventListener('change', mostrar); $('#f_fieldId', dialog)?.addEventListener('change', mostrar); mostrar(); }
   if (typeof prodAoAbrirOp === 'function') prodAoAbrirOp(op);
 }

@@ -180,6 +180,7 @@ function iniciarOperacao(id) {
         if (typeof confAoIniciar === 'function') confAoIniciar(o);
         if (typeof prodAoIniciar === 'function') prodAoIniciar(o);
         save(); showToast('Operação iniciada');
+        if (typeof culturaNoTalhao === 'function') culturaNoTalhao(o); // plantio: a cultura já vai para o talhão
       }});
     if (typeof confAoAbrirInicio === 'function') confAoAbrirInicio(o);
     if (typeof mcpAoAbrirInicio === 'function') mcpAoAbrirInicio(o);
@@ -225,6 +226,7 @@ function concluirOperacao(id) {
       if (typeof confAoConcluir === 'function') confAoConcluir(o);
       if (typeof prodAoConcluir === 'function') prodAoConcluir(o);
       // Plantio concluído: a data de plantio do talhão é preenchida sozinha (nova safra quando a anterior tem mais de 150 dias)
+      if (o.cultura && typeof culturaNoTalhao === 'function') culturaNoTalhao(o); // cultura informada no plantio/colheita vai para o talhão
       const ft = o.type === 'Plantio' && o.fieldId ? find('fields', o.fieldId) : null;
       if (ft && (!ft.plantingDate || diasEntreAuto(ft.plantingDate, o.date || today()) > 150)) { ft.plantingDate = o.date || today(); setTimeout(() => showToast(`Plantio de ${ft.name} registrado em ${fmtDate(ft.plantingDate)}`), 2900); }
       save();

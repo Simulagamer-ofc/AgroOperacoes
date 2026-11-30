@@ -429,17 +429,6 @@ function i2ListaTalhoes(fs, modo) {
   return `<div class="i2-tl">${fs.map(f => { const inf = i2InfoTalhao(f), pt = i2Pintura(f, inf, modo);
     return `<button type="button" class="i2-tl-l" data-act="i2-tal" data-id="${esc(f.id)}"><i style="background:${pt.cor === '#ffffff' ? i2CorCult(f.crop) : pt.cor}"></i><span><b>${esc(f.name)}</b><small>${esc([f.crop, `${num(f.area)} ha`].filter(Boolean).join(' • '))}</small></span><em>${esc(pt.txt || (inf.proxima ? `Próx.: ${inf.proxima.type}` : ''))}</em>${pvSeta()}</button>`; }).join('')}</div>`;
 }
-// Faixa por cima do mapa, embaixo: quem está no campo agora (e o que está programado para hoje), como num painel de monitoramento.
-// Tocar abre o talhão no mapa.
-function i2NoCampo(fs) {
-  const ids = new Set(fs.map(f => f.id)), t = today();
-  const ops = db.operations.filter(o => ids.has(o.fieldId) && (o.status === 'Em andamento' || (o.status === 'Programada' && o.date === t)))
-    .sort((a, b) => (a.status === 'Em andamento' ? 0 : 1) - (b.status === 'Em andamento' ? 0 : 1) || String(a.time || '').localeCompare(String(b.time || ''))).slice(0, 6);
-  if (!ops.length) return '';
-  return `<div class="i2-nocampo" aria-label="No campo agora">${ops.map(o => { const ag = o.status === 'Em andamento', quem = pvResp(o);
-    return `<button type="button" class="i2-nc ${ag ? 'ag' : 'prog'}" style="--cor:${ag ? pvCorOp(o.type) : '#7b8794'}" data-act="i2-tal" data-id="${esc(o.fieldId)}"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${pvGlifo(pvIconeOp(o.type))}</svg></i>
-      <span><b>${esc(o.type)} <em>${esc(i2Curto(fieldName(o.fieldId)))}</em></b><small>${esc([o.machineId ? machineName(o.machineId) : '', quem, ag ? 'agora' : `hoje ${o.time || ''}`.trim()].filter(Boolean).join(' • '))}</small></span></button>`; }).join('')}</div>`;
-}
 function i2Fazenda() {
   if (!iniPode('talhoes')) return '';
   const fs = db.fields.filter(f => !f.inactive && !f.inativo); if (!fs.length) return '';
@@ -459,7 +448,7 @@ function i2Fazenda() {
     <div class="i2-tit"><h3>${iconeLinha('talhoes', 18)} ${esc(nome)}</h3><span class="i2-faz-num"><span>${num(area)} ha</span><span>${fs.length} ${fs.length === 1 ? 'talhão' : 'talhões'}</span>${areaSafra ? `<span>${Math.round(plantada / areaSafra * 100)}% plantado</span>` : ''}<span>${num(chuva)} mm em 30 dias</span>${safra ? `<span class="i2-faz-safra">Safra ${esc(safra)}</span>` : ''}${gestor && !pint && typeof cuPainel === 'function' ? `<button type="button" class="link i2-faz-def" data-act="cu-pintar">✎ Definir culturas</button>` : ''}</span></div>
     <div class="i2-faz-corpo">
       <div class="i2-faz-esq">${pint ? cuPaleta() : ''}${mapa ? `${pint ? '' : `<div class="i2-faz-modos" role="tablist">${I2_MODOS.map(([k, r]) => `<button type="button" role="tab" aria-selected="${k === modo}" class="${k === modo ? 'on' : ''}" data-act="i2-mapa-modo" data-id="${k}">${r}</button>`).join('')}</div>`}
-        <div class="i2-faz-desenho">${mapa}<span class="i2-faz-cred">Imagem © Esri, Maxar</span>${pint ? '' : i2NoCampo(fs)}</div>
+        <div class="i2-faz-desenho">${mapa}<span class="i2-faz-cred">Imagem © Esri, Maxar</span></div>
         <div class="i2-faz-leg">${leg.map(([c, r, tipo]) => `<span>${tipo ? `<i class="i2-leg-borda ${tipo === 'tracejada' ? 'trac' : ''}" style="border-color:${c}"></i>` : `<i style="background:${c}"></i>`}${esc(r)}</span>`).join('')}</div>` : pint ? '' : semMapa}</div>
       ${pint || sel ? `<div class="i2-faz-dir">${pint ? cuPainel(fs) : i2PainelTalhao(sel)}</div>` : ''}</div>
     ${mapa && !pint && !sel ? '<p class="i2-faz-dica">Toque num talhão no mapa para ver os detalhes.</p>' : ''}</section>`;
