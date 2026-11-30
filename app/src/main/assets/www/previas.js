@@ -95,7 +95,7 @@ function pvMenuOp(o) {
 }
 function pvLinhaOp(o, sel) {
   const area = Number(o.area) > 0 && (typeof opTemArea !== 'function' || opTemArea(o)) ? `${num(o.area)} ha` : '';
-  const maq = [machineName(o.machineId), machineName(o.implementoId)].filter(Boolean).join(' + ');
+  const maq = [machineName(o.machineId), machineName(o.implementoId), ...(o.maquinas || []).map(machineName)].filter(Boolean).join(' + ');
   const sub = [opPlace(o), pvResp(o) || maq].filter(Boolean).join(' • ');
   const quando = [pvQuando(o), pvResp(o) ? maq : '', area].filter(Boolean).join(' • ');
   const selos = typeof confSelos === 'function' ? confSelos(o) : '';
@@ -118,7 +118,7 @@ function pvDetalheOp(o) {
   const f = o.fieldId ? find('fields', o.fieldId) : null, area = Number(o.area) > 0 ? `${num(o.area)} ha` : '';
   const horas = Number(o.km) > 0 ? `${num(o.km)} km` : Number(o.horas) > 0 ? `${um1(o.horas)} h` : '';
   const prev = typeof duracaoPrevista === 'function' ? duracaoPrevista(o) : null;
-  const campos = [['Talhão / local', opPlace(o)], ['Área', area], ['Responsável', pvResp(o)], ['Máquina', machineName(o.machineId)], ['Implemento', machineName(o.implementoId)], ['Safra', f?.season || o.season || ''],
+  const campos = [['Talhão / local', opPlace(o)], ['Área', area], ['Responsável', pvResp(o)], ['Máquina', machineName(o.machineId)], ['Implemento', machineName(o.implementoId)], ['Outras máquinas', (o.maquinas || []).map(machineName).filter(Boolean).join(', ')], ['Safra', f?.season || o.season || ''],
     ['Data', `${fmtDate(o.date)}${o.time ? ' ' + o.time : ''}`], ['Início', o.startedAt && typeof iniHora === 'function' ? iniHora(o.startedAt) : ''], ['Fim', o.finishedAt && typeof iniHora === 'function' ? iniHora(o.finishedAt) : ''],
     ['Trabalho', horas], ['Previsto', prev ? `~${um1(prev.horas)} h` : ''], ['Produção', Number(o.kg) > 0 ? `${num(o.kg)} kg` : ''], ['Produtos', o.produtos?.length && typeof prodResumo === 'function' ? prodResumo(o) : ''], ['Observações', o.notes]].filter(([, v]) => v);
   const selos = typeof confSelos === 'function' ? confSelos(o) : '';

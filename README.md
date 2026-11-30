@@ -5,11 +5,14 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 ## Versão atual
 
 `1.2.29-beta8` — **Moega: um botão só, "Chegou carga".**
-- **Um formulário de cima para baixo:** 1. de onde vem (talhão ou terceiro; o produto vem da cultura do talhão) → 2. caminhão e pesos (a tara vem do cadastro do caminhão) → 3. amostra. O resultado aparece antes de registrar: carga, desconto, peso final em kg e sacas, e para onde vai (secador ou silo, pela umidade).
+- **Escolha a colheita e só falta o peso:** na operação de colheita, marque em "+ Caminhões e outras máquinas da colheita" os caminhões que levam a safra. No "Chegou carga", a colheita em andamento aparece primeiro ("Colheita agora — Talhão X") e já vem escolhida quando há uma só: talhão, produto e caminhão (placa, motorista e tara) vêm juntos. Com um caminhão, ele já vem; com vários, um toque em "Qual caminhão chegou?". Fica só o peso cheio e a amostra (umidade e impureza, que fazem o desconto e escolhem secador ou silo).
+- **Dados do caminhão ficam salvos:** placa, motorista e tara ficam no cadastro "Caminhões e taras"; o caminhão novo ganha a tara sozinho na primeira pesagem e nas próximas não precisa digitar.
+- **Operação com várias máquinas:** qualquer operação aceita "Outras máquinas na operação" (aparece na lista, no detalhe e na exportação).
+- O resultado aparece antes de registrar: carga, desconto, peso final em kg e sacas, e para onde vai.
 - **Com a tara, o romaneio fecha na hora; sem a tara**, o caminhão fica no pátio e pesa vazio depois da descarga (botão "Pesar vazio").
-- **Nada da coleta de dados saiu:** data e hora, motorista, safra, contrato e descontos, contraprova e observações ficam em "mais opções". Grava igual aos formulários completos (mesmas contas, histórico, ticket e colheita do talhão).
+- **Nada da coleta de dados saiu:** destino, data e hora, motorista, safra, contrato e descontos, contraprova e observações ficam em "mais opções". Grava igual aos formulários completos (mesmas contas, histórico, ticket e colheita do talhão).
 - Saíram da tela da Moega os botões "Chegada do caminhão", "Carga na moega" e "Tara do caminhão (vazio)" (o cadastro de caminhões e taras continua no quadro "Caminhões e taras"). O quadro do pátio só aparece quando tem caminhão esperando.
-- Bateria de grãos: 6 casos novos do "Chegou carga" (110 no total).
+- Bateria de grãos: 9 casos novos do "Chegou carga" e dos caminhões da colheita (113 no total).
 
 `1.2.29-beta7` — **A cultura do plantio vai para o talhão.**
 - **Plantio:** a operação ganhou "Cultura plantada" e "Cultivar" (já vêm com as do talhão). Ao iniciar, salvar em andamento ou concluir, o talhão fica com a cultura, a cultivar e a safra; ao concluir, com a data de plantio. Plantio de outra cultura num talhão plantado há menos de 150 dias pede confirmação antes de trocar.

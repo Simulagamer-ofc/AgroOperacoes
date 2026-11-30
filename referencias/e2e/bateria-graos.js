@@ -465,6 +465,37 @@ async () => {
   const romT = db.romaneios.find(x => x.placa === 'CAR5E05');
   T('CAR-05', 'Chegou carga', 'Carga de terceiro: dono terceiro com o nome, sem colheita da fazenda', 'terceiro • Agropecuária Lima • sem colheita', `${romT?.dono} • ${romT?.depositante} • ${romT?.colheitaId ? 'com colheita' : 'sem colheita'}`,
     rc.salvo && romT.dono === 'terceiro' && romT.depositante === 'Agropecuária Lima' && !romT.colheitaId && !romT.fieldId);
+  // Colheita com caminhões marcados na operação: na moega, escolher a colheita traz talhão, produto e caminhão (placa e tara); só o peso
+  const COLH = await maq('Colheitadeira S700', 'Colheitadeira');
+  await F('mc-new', undefined, {name: 'Caminhão Volvo', type: 'Caminhão', medidor: 'km', hours: '120000', interval: '', nextService: '', state: 'Ativa', placa: 'IXY4E21', taraKg: '15350'});
+  const CAM1 = db.machines.at(-1).id;
+  await F('mc-new', undefined, {name: 'Caminhão Scania', type: 'Caminhão', medidor: 'km', hours: '90000', interval: '', nextService: '', state: 'Ativa', placa: 'JAA1B22', taraKg: '16100'});
+  const CAM2 = db.machines.at(-1).id;
+  ACTIONS['op-new'](); await espera(20);
+  { const f = document.querySelector('#dialog form'), set = (k, v) => { f.elements[k].value = v; f.elements[k].dispatchEvent(new Event('change', {bubbles: true})); };
+    set('type', 'Colheita'); await espera(10); set('machineId', COLH); set('fieldId', F1); set('status', 'Em andamento'); set('cultura', 'Soja'); await espera(10);
+    document.querySelectorAll('[data-op-maqs] input').forEach(x => { x.checked = x.value === CAM1; }); f.requestSubmit(); await espera(40); closeModal(); }
+  const opCol = db.operations.find(o => o.type === 'Colheita' && o.fieldId === F1 && o.status === 'Em andamento');
+  T('CAR-07', 'Chegou carga', 'Operação de colheita com mais máquinas: colheitadeira + caminhão marcado em "Caminhões e outras máquinas da colheita"', 'Colheitadeira S700 + Caminhão Volvo',
+    opCol ? [machineName(opCol.machineId), ...(opCol.maquinas || []).map(machineName)].join(' + ') : 'operação não salva', opCol && opCol.machineId === COLH && (opCol.maquinas || []).join() === CAM1);
+  ACTIONS['gr-carga'](); await espera(40);
+  { const f = document.querySelector('#dialog form'), oculto = k => f.elements[k].closest('.field').hidden;
+    const st = {origem: f.elements.origem.value, placa: f.elements.placa.value, tara: f.elements.tara.value, produto: f.elements.produto.value, esconde: oculto('placa') && oculto('tara') && (!f.elements.caminhao || oculto('caminhao'))};
+    f.elements.pesoBruto.value = '48920'; f.elements.umidade.value = '13'; f.elements.impureza.value = '0,8'; f.requestSubmit(); await espera(40);
+    const rr = db.romaneios.find(x => x.operacaoId === opCol?.id);
+    T('CAR-08', 'Chegou carga', 'Uma colheita acontecendo: já vem escolhida, com o caminhão dela (placa e tara do cadastro) escondidos; preenchendo só o peso e a amostra, o romaneio fecha com a tara cadastrada',
+      `op:${opCol?.id} • IXY-4E21 • 15350 • soja • escondidos • romaneio ${br(48920 - 15350, 0)} kg do ${fieldName(F1)}`,
+      `${st.origem} • ${st.placa} • ${st.tara} • ${st.produto} • ${st.esconde ? 'escondidos' : 'aparecendo'} • ${rr ? 'romaneio ' + br(rr.calc.liquido, 0) + ' kg do ' + fieldName(rr.fieldId) : 'sem romaneio'}`,
+      st.origem === 'op:' + opCol?.id && st.placa === 'IXY-4E21' && Number(st.tara) === 15350 && st.produto === 'soja' && st.esconde && rr && rr.calc.liquido === 33570 && rr.fieldId === F1 && rr.taraCadastrada); }
+  upsert('operations', {...opCol, maquinas: [CAM1, CAM2]});
+  const rq = await F('gr-carga', undefined, {pesoBruto: '50000', umidade: '13'});
+  ACTIONS['gr-carga'](); await espera(40);
+  { const f = document.querySelector('#dialog form'); document.querySelector('.carga-cam [data-cam="JAA1B22"]')?.click(); await espera(20);
+    const tq = f.elements.tara.value; f.elements.pesoBruto.value = '51000'; f.elements.umidade.value = '13'; f.requestSubmit(); await espera(40);
+    const rr2 = db.romaneios.filter(x => x.operacaoId === opCol.id).at(-1);
+    T('CAR-09', 'Chegou carga', 'Dois caminhões na colheita: sem tocar no caminhão não grava; tocando no JAA-1B22 vem a tara dele', `recusado • 16100 • ${br(51000 - 16100, 0)} kg`,
+      `${rq.salvo ? 'gravou sem caminhão' : 'recusado'} • ${tq} • ${rr2 ? br(rr2.calc.liquido, 0) + ' kg ' + rr2.placa : 'sem romaneio'}`, !rq.salvo && Number(tq) === 16100 && rr2?.placa === 'JAA-1B22' && rr2.calc.liquido === 34900); }
+  closeModal();
   const telaM = VIEWS.graos('moega');
   T('CAR-06', 'Chegou carga', 'Moega com um botão só para lançar: "+ Chegou carga" (sem "Chegada do caminhão" e "Carga na moega")', 'um botão', /gr-carga/.test(telaM) && !/data-act="gr-chegada"/.test(telaM) && !/data-act="gr-romaneio"/.test(telaM) ? 'um botão' : 'botões antigos ainda aparecem',
     /gr-carga/.test(telaM) && !/data-act="gr-chegada"/.test(telaM) && !/data-act="gr-romaneio"/.test(telaM));
