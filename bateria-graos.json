@@ -741,7 +741,7 @@
    "mod": "Volume",
    "desc": "Desempenho: lançar as 140 cargas pelo formulário no navegador",
    "esperado": "menos de 1 s por carga",
-   "obtido": "0,07 s por carga (9,5 s no total)",
+   "obtido": "0,07 s por carga (9,1 s no total)",
    "ok": true
   },
   {
@@ -853,7 +853,7 @@
    "mod": "Chegou carga",
    "desc": "Sem origem (campo obrigatório), terceiro sem nome e pátio sem placa: não grava e diz o que falta",
    "esperado": "3 recusados com aviso",
-   "obtido": "3 recusados • campo inválido / [!] Informe o nome do terceiro dono da carga / [!] Informe a placa: sem a tara, o caminhão fica no pátio esperando pesar vazio",
+   "obtido": "3 recusados • [!] Escolha de onde vem a carga: a colheita, o talhão ou terceiro / [!] Informe o nome do terceiro dono da carga / [!] Toque no caminhão que chegou (ou digite a placa)",
    "ok": true
   },
   {
@@ -876,8 +876,8 @@
    "id": "CAR-08",
    "mod": "Chegou carga",
    "desc": "Uma colheita acontecendo: já vem escolhida, com o caminhão dela (placa e tara do cadastro) escondidos; preenchendo só o peso e a amostra, o romaneio fecha com a tara cadastrada",
-   "esperado": "op:mx3c7banwwh0u • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
-   "obtido": "op:mx3c7banwwh0u • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "esperado": "op:mx3d58cgnac7n • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "obtido": "op:mx3d58cgnac7n • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
    "ok": true
   },
   {
@@ -886,6 +886,22 @@
    "desc": "Dois caminhões na colheita: sem tocar no caminhão não grava; tocando no JAA-1B22 vem a tara dele",
    "esperado": "recusado • 16100 • 34.900 kg",
    "obtido": "recusado • 16100 • 34.900 kg JAA-1B22",
+   "ok": true
+  },
+  {
+   "id": "CAR-10",
+   "mod": "Chegou carga",
+   "desc": "Só o caminhão e o peso da balança: talhão, produto e tara vêm do caminhão; sem a amostra a carga espera no pátio (sem romaneio ainda)",
+   "esperado": "só o peso • pátio falta amostra • 32.150 kg • Talhão 01 — Coxilha",
+   "obtido": "pesoBruto • pátio falta amostra • 32.150 kg • Talhão 01 — Coxilha • 0 romaneio",
+   "ok": true
+  },
+  {
+   "id": "CAR-11",
+   "mod": "Chegou carga",
+   "desc": "Lançar amostra: só umidade e impureza; o romaneio fecha com a tara cadastrada, vai ao secador pela umidade e a pesagem sai do pátio",
+   "esperado": "romaneio 32.150 kg • secador • tara cadastrada • fechada",
+   "obtido": "romaneio 32.150 kg • secador • tara cadastrada • fechada",
    "ok": true
   },
   {
@@ -906,9 +922,9 @@
   }
  ],
  "resumoSafra": {
-  "cargas": 157,
-  "liquidoT": 5623.718,
-  "finalT": 5309.6097130000035,
+  "cargas": 158,
+  "liquidoT": 5655.868,
+  "finalT": 5340.638201000003,
   "lotes": 22,
   "secoT": 4822.6764367816095,
   "aguaT": 333.52356321839096,

@@ -252,27 +252,31 @@ function salvarRomaneio(r, v) {
 // De onde vem → caminhão e pesos → amostra → resultado na hora. Com a tara (do cadastro do caminhão ou digitada) o romaneio
 // fecha na hora; sem a tara, o caminhão fica no pátio e pesa vazio depois da descarga. Grava igual aos dois formulários
 // de antes (salvarRomaneio / salvarChegada): mesmos dados, descontos, histórico e colheita do talhão.
+const destinosMoega = () => [...equipDoTipo('Secador').map(m => ({value: 'secador|' + m.id, label: 'Secador — ' + m.name})), ...equipDoTipo('Silo/Armazém').map(m => ({value: 'silo|' + m.id, label: 'Silo direto — ' + m.name}))];
+/** Destino pela umidade (acima do padrão: secador; no padrão: silo). */
+const destinoAuto = (destinos, umidade, umidadePadrao, produto) => { const pd = numOuU(umidadePadrao) ?? padroesGrao(produto).umidade;
+  return (destinos.find(x => x.value.startsWith(Number(umidade) > pd ? 'secador|' : 'silo|')) || destinos[0])?.value || ''; };
 function cargaForm() {
   const ultimo = db.romaneios.slice().sort(byDateDesc)[0], prod0 = ultimo?.produto || 'soja', pad = padroesGrao(prod0);
-  const destinos = [...equipDoTipo('Secador').map(m => ({value: 'secador|' + m.id, label: 'Secador — ' + m.name})), ...equipDoTipo('Silo/Armazém').map(m => ({value: 'silo|' + m.id, label: 'Silo direto — ' + m.name}))];
+  const destinos = destinosMoega();
   // Colheitas acontecendo agora (ou de hoje) aparecem primeiro: escolhendo uma, talhão, produto e caminhão já vêm dela
   const cols = cargaColheitasAgora();
   const origens = [{value: '', label: 'Escolha a colheita ou o talhão'}, ...cols.map(o => ({value: 'op:' + o.id, label: `Colheita agora — ${fieldName(o.fieldId)}${find('fields', o.fieldId)?.crop ? ' (' + find('fields', o.fieldId).crop + ')' : ''}`})),
     ...db.fields.map(f => ({value: f.id, label: f.name + (f.crop ? ' — ' + f.crop : '')})), {value: 'terceiro', label: 'Carga de terceiro (outro produtor)'}];
-  openForm({title: 'Chegou carga', sub: 'Escolha a colheita: talhão, produto e caminhão já vêm. Fica só o peso e a amostra.',
+  openForm({title: 'Chegou carga', sub: 'Toque no caminhão e digite o peso da balança. O resto já vem da colheita e do cadastro do caminhão.',
     values: {date: today(), time: nowTime(), produto: prod0, season: safrasConhecidas?.()[0] || '', origem: cols.length === 1 ? 'op:' + cols[0].id : '', destino: '', caminhao: '',
       umidadePadrao: pad.umidade, impurezaPadrao: pad.impureza, metodoDesc: pad.metodoDesc, fatorUmid: pad.fatorUmid, fatorImp: pad.fatorImp, quebraTecnica: pad.quebraTecnica},
     fields: [
-      {k: 'origem', label: 'De onde vem a carga', type: 'select', options: origens, required: true, full: true},
+      {k: 'origem', label: 'De onde vem a carga', type: 'select', options: origens, full: true},
       {k: 'depositante', label: 'Nome do produtor', mostrarSe: ['origem', 'terceiro'], placeholder: 'Dono da carga', hint: depositantes().length ? 'Já cadastrados: ' + depositantes().join(', ') : 'O saldo dele fica separado e não entra como colheita da fazenda.'},
-      {k: 'produto', label: 'Produto', type: 'select', options: PRODUTOS_GRAO.map(([v, l]) => ({value: v, label: l})), required: true, hint: 'Vem da cultura do talhão.'},
-      {k: 'produtoNome', label: 'Qual cultura', mostrarSe: ['produto', 'outro'], placeholder: 'Ex.: quinoa'},
-      ...(typeof camposCaminhao === 'function' ? camposCaminhao().map(c => ({...c, label: 'Caminhão'})) : []),
-      {k: 'placa', label: (db.caminhoes || []).length ? 'Placa' : '2. Placa do caminhão', placeholder: 'ABC1D23'},
-      {k: 'pesoBruto', label: 'Peso cheio — bruto (kg)', type: 'number', min: 0, required: true},
+      ...(typeof camposCaminhao === 'function' ? camposCaminhao() : []),
+      {k: 'placa', label: 'Placa do caminhão', placeholder: 'ABC1D23'},
       {k: 'tara', label: 'Peso vazio — tara (kg)', type: 'number', min: 0, hint: 'Ainda não pesou vazio? Deixe em branco: o caminhão fica no pátio e pesa vazio depois de descarregar.'},
-      {k: 'umidade', label: 'Umidade da amostra (%)', type: 'number', min: 0},
-      {k: 'impureza', label: 'Impureza (%)', type: 'number', min: 0},
+      {k: 'pesoBruto', label: 'Peso da balança (kg)', type: 'number', min: 0, required: true, full: true},
+      {k: 'umidade', label: 'Umidade da amostra (%)', type: 'number', min: 0, mais: true, hint: 'Pode lançar depois: a carga espera no pátio até a amostra.'},
+      {k: 'impureza', label: 'Impureza (%)', type: 'number', min: 0, mais: true},
+      {k: 'produto', label: 'Produto', type: 'select', options: PRODUTOS_GRAO.map(([v, l]) => ({value: v, label: l})), required: true, mais: true, hint: 'Vem da cultura do talhão.'},
+      {k: 'produtoNome', label: 'Qual cultura', mostrarSe: ['produto', 'outro'], mais: true, placeholder: 'Ex.: quinoa'},
       {k: 'destino', label: 'Da moega vai para', type: 'select', options: [{value: '', label: 'Escolher pela umidade'}, ...destinos], full: true, mais: true, hint: destinos.length ? 'Úmido: secador. Seco: silo direto. Escolhe sozinho pela umidade.' : 'Cadastre o secador e os silos em Máquinas (tipo Secador e Silo/Armazém).'},
       {k: 'date', label: 'Data', type: 'date', mais: true, required: true}, {k: 'time', label: 'Hora', type: 'time', mais: true},
       {k: 'motorista', label: 'Motorista', mais: true}, {k: 'season', label: 'Safra', mais: true, placeholder: 'Ex.: 2026/27'},
@@ -285,23 +289,26 @@ function cargaForm() {
       {k: 'outrosDesc', label: 'Outros descontos (%)', mais: true, type: 'number', min: 0},
       {k: 'amostraRetida', label: 'Amostra de contraprova (nº / lacre)', mais: true},
       {k: 'notes', label: 'Observações', type: 'textarea', mais: true}],
-    submit: 'Registrar carga', maisRotulo: 'Destino, data e hora, motorista, safra, contrato e descontos, contraprova',
+    submit: 'Registrar carga', maisRotulo: 'Amostra (umidade e impureza), produto, destino, data, motorista e contrato',
     onSubmit: v => {
+      if (!String(v.placa || '').trim() && (v.tara === '' || v.tara == null)) return 'Toque no caminhão que chegou (ou digite a placa)';
       if (!v.origem) return 'Escolha de onde vem a carga: a colheita, o talhão ou terceiro';
       const terceiro = v.origem === 'terceiro', opC = v.origem.startsWith('op:') ? find('operations', v.origem.slice(3)) : null;
       v.dono = terceiro ? 'terceiro' : 'proprio'; v.fieldId = terceiro ? '' : opC ? opC.fieldId : v.origem; if (opC) v.operacaoId = opC.id; delete v.origem;
-      if (opC && !String(v.placa || '').trim() && cargaCaminhoesDaOp(opC).length > 1) return 'Toque no caminhão que chegou';
       if (v.tara === '' || v.tara == null) { // sem tara: fica no pátio até pesar vazio
         if (!String(v.placa || '').trim()) return 'Informe a placa: sem a tara, o caminhão fica no pátio esperando pesar vazio';
         return salvarChegada({...v, usarTara: 'pesar'});
       }
-      if (v.umidade === '' || v.umidade == null) return 'Informe a umidade da amostra (é ela que dá o desconto)';
-      if (!v.destino) { const pd = numOuU(v.umidadePadrao) ?? padroesGrao(v.produto).umidade; v.destino = (destinos.find(x => x.value.startsWith(Number(v.umidade) > pd ? 'secador|' : 'silo|')) || destinos[0])?.value || ''; }
+      if (v.umidade === '' || v.umidade == null) { // pesada, falta a amostra: espera no pátio até lançar a umidade
+        if (!String(v.placa || '').trim()) return 'Informe a placa ou a umidade da amostra';
+        return salvarChegada({...v, aguardaAmostra: true});
+      }
+      if (!v.destino) v.destino = destinoAuto(destinos, v.umidade, v.umidadePadrao, v.produto);
       return salvarRomaneio({}, v);
     }});
   if (typeof taraLigarForm === 'function') taraLigarForm(); // placa ou caminhão → tara do cadastro
   destinoPelaUmidade(destinos);
-  cargaLigar();
+  cargaLigar(cols);
 }
 /** Colheitas acontecendo agora (em andamento, ou programadas para hoje) com talhão. */
 function cargaColheitasAgora() {
@@ -314,54 +321,98 @@ function cargaCaminhoesDaOp(o) {
   return [o.machineId, ...(o.maquinas || [])].map(id => find('machines', id)).filter(m => m && (m.type === 'Caminhão' || m.placa) && m.placa)
     .map(m => ({nome: m.name, placa: m.placa, cam: typeof caminhaoDaPlaca === 'function' ? caminhaoDaPlaca(m.placa) : null}));
 }
-/** No "Chegou carga": produto pela cultura do talhão e o resultado da carga enquanto digita. */
-function cargaLigar() {
+/** Todos os caminhões para o "Chegou carga": primeiro os das colheitas de agora (com a colheita), depois os outros cadastrados. */
+function cargaCaminhoes(cols = cargaColheitasAgora()) {
+  const lista = [], ja = new Set(), k = p => String(p || '').replace(/\W/g, '').toUpperCase();
+  const por = (c, op) => { const kk = k(c.placa); if (!kk || ja.has(kk)) return; ja.add(kk); lista.push({...c, op}); };
+  cols.forEach(o => cargaCaminhoesDaOp(o).forEach(c => por(c, o)));
+  db.machines.filter(m => m.type === 'Caminhão' && m.placa && m.state !== 'Inativa').forEach(m => por({nome: m.name, placa: m.placa, cam: typeof caminhaoDaPlaca === 'function' ? caminhaoDaPlaca(m.placa) : null}, null));
+  (db.caminhoes || []).forEach(c => por({nome: c.motorista || '', placa: c.placa, cam: c}, null));
+  return lista;
+}
+/** No "Chegou carga": um toque no caminhão (talhão, produto, placa, motorista e tara vêm juntos) e o resultado enquanto digita o peso. */
+function cargaLigar(cols = cargaColheitasAgora()) {
   const f = document.querySelector('#dialog form'); if (!f) return;
   const el = f.elements, nb = x => String(x ?? '').trim() === '' ? undefined : typeof numeroBR === 'function' ? numeroBR(x) : Number(String(x).replace(',', '.'));
   const campoDe = k => el[k]?.closest('.field');
-  // Caminhão da colheita: escolhe sozinho (ou um toque, se forem vários) e esconde caminhão, placa e tara; fica só o peso
-  const caixaCam = document.createElement('div'); caixaCam.className = 'carga-cam'; caixaCam.hidden = true;
-  (campoDe('pesoBruto') || f.lastElementChild).before(caixaCam);
-  const verCampos = esconder => ['caminhao', 'placa', 'tara'].forEach(k => { const c = campoDe(k); if (c) c.hidden = esconder; });
+  const cams = cargaCaminhoes(cols), opDe = () => el.origem?.value.startsWith('op:') ? find('operations', el.origem.value.slice(3)) : null;
+  const aoOrigem = () => {
+    const v0 = el.origem.value, o = opDe(), fid = o ? o.fieldId : v0 && v0 !== 'terceiro' ? v0 : '';
+    const pr = fid ? produtoDoTalhao(fid) : null;
+    if (pr && el.produto) { el.produto.value = pr.produto; el.produto.dispatchEvent(new Event('change', {bubbles: true})); if (el.produtoNome) el.produtoNome.value = pr.nome; }
+  };
+  el.origem?.addEventListener('change', aoOrigem);
+  if (el.origem?.value) aoOrigem();
+  // Caminhões conhecidos: um toque escolhe; os campos de origem, placa e tara ficam escondidos (aparecem em "trocar" ou "Outro caminhão")
+  const caixaCam = document.createElement('div'); caixaCam.className = 'carga-cam';
+  (campoDe('origem') || f.firstElementChild).before(caixaCam);
+  const verCampos = (mostrar, origemTambem = mostrar) => { ['caminhao', 'placa', 'tara'].forEach(k => { const c = campoDe(k); if (c) c.hidden = !mostrar; }); const co = campoDe('origem'); if (co) co.hidden = !origemTambem; };
+  const resumo = c => {
+    const o = opDe(), fld = o ? find('fields', o.fieldId) : el.origem?.value && el.origem.value !== 'terceiro' ? find('fields', el.origem.value) : null, comTara = Number(c.cam?.tara) > 0;
+    return `🚚 <b>${esc(placaFmt(c.placa))}</b>${c.cam?.motorista ? ' • ' + esc(c.cam.motorista) : ''} • ${comTara ? 'tara ' + n0(c.cam.tara) + ' kg' : 'sem tara: pesa vazio depois de descarregar'}`
+      + `${fld ? `<br>🌾 ${esc(fld.name)}${fld.crop ? ' (' + esc(fld.crop) + ')' : ''}` : el.origem?.value === 'terceiro' ? '<br>🌾 Carga de terceiro' : ''} <button type="button" class="link" data-cam-trocar>trocar</button>`;
+  };
   const usarCaminhao = c => {
     if (c.cam && el.caminhao) { el.caminhao.value = c.cam.id; el.caminhao.dispatchEvent(new Event('change', {bubbles: true})); }
     else { if (el.caminhao) el.caminhao.value = ''; if (el.placa) { el.placa.value = c.placa; el.placa.dispatchEvent(new Event('input', {bubbles: true})); el.placa.dispatchEvent(new Event('change', {bubbles: true})); } }
-    const comTara = Number(c.cam?.tara) > 0; verCampos(comTara); // sem tara no cadastro: mostra a tara (ou fica no pátio)
+    if (!(Number(c.cam?.tara) > 0) && el.tara) { el.tara.value = ''; el.tara.dispatchEvent(new Event('input', {bubbles: true})); }
+    const ori = c.op ? 'op:' + c.op.id : cols.length === 1 ? 'op:' + cols[0].id : '';
+    if (ori && el.origem && el.origem.value !== ori) { el.origem.value = ori; el.origem.dispatchEvent(new Event('change', {bubbles: true})); }
+    verCampos(false, !el.origem?.value); // de onde vem só aparece se o caminhão não diz (sem colheita marcada)
     caixaCam.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === c.placa));
-    const sel = caixaCam.querySelector('.carga-cam-sel'); if (sel) sel.innerHTML = `🚚 <b>${esc(placaFmt(c.placa))}</b>${c.cam?.motorista ? ' • ' + esc(c.cam.motorista) : ''} • ${comTara ? 'tara ' + n0(c.cam.tara) + ' kg' : 'sem tara cadastrada'} <button type="button" class="link" data-cam-trocar>trocar</button>`;
+    caixaCam.querySelector('.carga-cam-sel').innerHTML = resumo(c);
+    setTimeout(() => el.pesoBruto?.focus(), 0);
   };
-  caixaCam.addEventListener('click', e => {
-    const b = e.target.closest('[data-cam]'); if (b) { const o = find('operations', el.origem.value.slice(3)); const c = o && cargaCaminhoesDaOp(o).find(x => x.placa === b.dataset.cam); if (c) usarCaminhao(c); setTimeout(() => el.pesoBruto?.focus(), 0); }
-    if (e.target.closest('[data-cam-trocar]')) { verCampos(false); caixaCam.hidden = true; }
-  });
-  const aoOrigem = () => {
-    const v0 = el.origem.value, o = v0.startsWith('op:') ? find('operations', v0.slice(3)) : null, fid = o ? o.fieldId : v0 && v0 !== 'terceiro' ? v0 : '';
-    const pr = fid ? produtoDoTalhao(fid) : null;
-    if (pr && el.produto) { el.produto.value = pr.produto; el.produto.dispatchEvent(new Event('change', {bubbles: true})); if (el.produtoNome) el.produtoNome.value = pr.nome; }
-    const cams = o ? cargaCaminhoesDaOp(o) : [];
-    if (!cams.length) { caixaCam.hidden = true; verCampos(false); return; }
-    caixaCam.hidden = false;
-    caixaCam.innerHTML = `${cams.length > 1 ? `<span class="carga-cam-tit">Qual caminhão chegou?</span><div class="carga-cam-bts">${cams.map(c => `<button type="button" class="carga-cam-bt" data-cam="${esc(c.placa)}"><b>${esc(placaFmt(c.placa))}</b><small>${esc(c.nome)}</small></button>`).join('')}</div>` : ''}<div class="carga-cam-sel"></div>`;
-    if (cams.length === 1) usarCaminhao(cams[0]); else { verCampos(true); caixaCam.querySelector('.carga-cam-sel').innerHTML = '<small>Toque no caminhão que chegou.</small>'; }
-  };
-  el.origem?.addEventListener('change', aoOrigem);
-  if (el.origem?.value) setTimeout(aoOrigem, 0); // uma colheita só acontecendo: já vem escolhida
+  if (!cams.length) { caixaCam.hidden = true; } // nenhum caminhão cadastrado: campos normais (placa e tara)
+  else {
+    caixaCam.innerHTML = `<span class="carga-cam-tit">Qual caminhão chegou?</span><div class="carga-cam-bts">${cams.map(c => `<button type="button" class="carga-cam-bt" data-cam="${esc(c.placa)}"><b>${esc(placaFmt(c.placa))}</b><small>${esc(c.op ? fieldName(c.op.fieldId) + (find('fields', c.op.fieldId)?.crop ? ' • ' + find('fields', c.op.fieldId).crop : '') : c.nome || 'Caminhão')}</small></button>`).join('')}<button type="button" class="carga-cam-bt outro" data-cam-outro><b>Outro</b><small>digitar a placa</small></button></div><div class="carga-cam-sel"><small>Toque no caminhão que chegou.</small></div>`;
+    verCampos(false, false);
+    caixaCam.addEventListener('click', e => {
+      const b = e.target.closest('[data-cam]'); if (b) { const c = cams.find(x => x.placa === b.dataset.cam); if (c) usarCaminhao(c); }
+      if (e.target.closest('[data-cam-outro]')) { if (el.caminhao) el.caminhao.value = ''; if (el.placa) el.placa.value = ''; if (el.tara) el.tara.value = ''; caixaCam.querySelectorAll('[data-cam]').forEach(x => x.classList.remove('on')); verCampos(true); caixaCam.querySelector('.carga-cam-sel').innerHTML = '<small>Digite a placa; com a tara o romaneio fecha na hora.</small>'; setTimeout(() => el.placa?.focus(), 0); }
+      if (e.target.closest('[data-cam-trocar]')) verCampos(true);
+    });
+    const daColheita = cams.filter(c => c.op); // um caminhão só (ou um só marcado na colheita de agora): já vem escolhido; os outros ficam a um toque
+    if (cams.length === 1 || daColheita.length === 1) usarCaminhao(cams.length === 1 ? cams[0] : daColheita[0]);
+  }
   const box = document.createElement('div'); box.className = 'carga-res'; box.setAttribute('aria-live', 'polite');
-  (el.impureza?.closest('.field') || f.lastElementChild).after(box); // logo depois da amostra (o destino fica em mais opções)
+  (campoDe('pesoBruto') || f.lastElementChild).after(box);
   const atualizar = () => {
     const r = {}; ['pesoBruto', 'tara', 'umidade', 'impureza', 'umidadePadrao', 'impurezaPadrao', 'fatorUmid', 'fatorImp', 'quebraTecnica', 'outrosDesc'].forEach(k => { r[k] = nb(el[k]?.value); });
     r.metodoDesc = el.metodoDesc?.value;
     const semTara = r.tara == null, dest = el.destino?.selectedOptions?.[0]?.textContent || '';
-    if (!(r.pesoBruto > 0)) { box.innerHTML = '<b>Resultado</b><span>Digite o peso cheio para ver a carga.</span>'; box.className = 'carga-res'; return; }
+    if (!(r.pesoBruto > 0)) { box.innerHTML = '<b>Resultado</b><span>Digite o peso da balança para ver a carga.</span>'; box.className = 'carga-res'; return; }
     if (semTara) { box.className = 'carga-res patio'; box.innerHTML = `<b>Sem a tara: vai para o pátio</b><span>${n0(r.pesoBruto)} kg bruto. Depois de descarregar, pese o caminhão vazio e o romaneio fecha.</span>`; return; }
-    if (!(r.pesoBruto > r.tara)) { box.className = 'carga-res erro'; box.innerHTML = '<b>Confira os pesos</b><span>O peso cheio precisa ser maior que o vazio.</span>'; return; }
+    if (!(r.pesoBruto > r.tara)) { box.className = 'carga-res erro'; box.innerHTML = '<b>Confira o peso</b><span>O peso da balança precisa ser maior que a tara do caminhão.</span>'; return; }
     const c = calcRomaneio(r), kgSc = typeof KG_SACA_GRAO !== 'undefined' ? KG_SACA_GRAO : 60;
+    if (r.umidade == null) { box.className = 'carga-res ok'; box.innerHTML = `<b>Carga: ${n0(c.liquido)} kg (${n1(c.liquido / kgSc)} sc)</b><span>${n0(r.pesoBruto)} − tara ${n0(r.tara)} kg. A amostra pode ser lançada depois: a carga espera no pátio e o romaneio fecha com a umidade.</span>`; return; }
     box.className = 'carga-res ok';
-    box.innerHTML = `<b>Carga: ${n0(c.liquido)} kg${r.umidade != null ? ` → final ${n0(c.pesoFinal)} kg (${n1(c.pesoFinal / kgSc)} sc)` : ''}</b>
-      <span>${r.umidade == null ? 'Falta a umidade da amostra para calcular o desconto.' : c.descontoKg > 0 ? `Desconto ${n0(c.descontoKg)} kg (${n1(c.descontoPct)}%) de umidade e impureza acima do padrão.` : 'Sem desconto: dentro do padrão.'}${dest && el.destino.value ? ` Vai para: ${esc(dest)}.` : ''}</span>`;
+    box.innerHTML = `<b>Carga: ${n0(c.liquido)} kg → final ${n0(c.pesoFinal)} kg (${n1(c.pesoFinal / kgSc)} sc)</b>
+      <span>${c.descontoKg > 0 ? `Desconto ${n0(c.descontoKg)} kg (${n1(c.descontoPct)}%) de umidade e impureza acima do padrão.` : 'Sem desconto: dentro do padrão.'}${dest && el.destino.value ? ` Vai para: ${esc(dest)}.` : ''}</span>`;
   };
   ['pesoBruto', 'tara', 'umidade', 'impureza', 'placa', 'caminhao', 'metodoDesc', 'umidadePadrao', 'impurezaPadrao', 'fatorUmid', 'fatorImp', 'quebraTecnica', 'outrosDesc', 'destino'].forEach(k => { el[k]?.addEventListener('input', () => setTimeout(atualizar, 0)); el[k]?.addEventListener('change', () => setTimeout(atualizar, 0)); });
   atualizar();
+}
+/** Carga pesada esperando a amostra: só a umidade e a impureza → o romaneio fecha (tara, talhão e produto já estão na pesagem). */
+function amostraForm(id) {
+  const p = find('pesagens', id); if (!p || p.status !== 'patio') return;
+  const destinos = destinosMoega(), {id: _i, status: _s, criadoEm: _c, usarTara: _u, aguardaAmostra: _a, ...dados} = p;
+  const pd = padroesDoProduto(p.produto), gravados = Object.fromEntries(Object.keys(pd).filter(k => dados[k] !== '' && dados[k] != null).map(k => [k, dados[k]]));
+  const base = {...dados, ...pd, ...gravados, pesagemId: id, entrada: `${p.date}T${p.time || '00:00'}`};
+  openForm({title: `Amostra — ${placaFmt(p.placa)}`, sub: `${p.dono === 'terceiro' ? 'Terceiro: ' + p.depositante : fieldName(p.fieldId) || 'Próprio'} • ${nomeProd(p.produto, p.produtoNome)} • carga ${n0(p.pesoBruto - p.tara)} kg. Com a umidade o romaneio fecha.`,
+    values: {destino: ''},
+    fields: [{k: 'umidade', label: 'Umidade da amostra (%)', type: 'number', min: 0, required: true}, {k: 'impureza', label: 'Impureza (%)', type: 'number', min: 0},
+      {k: 'destino', label: 'Da moega vai para', type: 'select', options: [{value: '', label: 'Escolher pela umidade'}, ...destinos], full: true, mais: true},
+      {k: 'amostraRetida', label: 'Amostra de contraprova (nº / lacre)', mais: true}],
+    submit: 'Fechar romaneio', maisRotulo: 'Destino e contraprova',
+    onSubmit: v => {
+      const val = {...base, umidade: v.umidade, impureza: v.impureza, amostraRetida: v.amostraRetida || base.amostraRetida || '', destino: v.destino || destinoAuto(destinos, v.umidade, base.umidadePadrao, base.produto)};
+      delete val.pesagemId; delete val.entrada;
+      const tv = typeof taraValida === 'function' ? taraValida(p.placa) : null;
+      if (typeof taraNoForm !== 'undefined') taraNoForm = tv && Number(p.tara) === tv.kg ? {caminhaoId: tv.caminhaoId, kg: tv.kg, em: tv.em} : null; // tara do cadastro: fica no romaneio
+      const erro = salvarRomaneio(base, val); if (erro) return erro;
+      go('graos/moega');
+    }});
 }
 // ---------- Pátio: pesagem em duas etapas (cheio na chegada, vazio depois da descarga) ----------
 const noPatio = () => db.pesagens.filter(p => p.status === 'patio').sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
@@ -421,6 +472,11 @@ function salvarChegada(v) {
       const ja = noPatio().find(p => String(p.placa).replace(/\W/g, '') === chave);
       if (ja) return `A placa ${placa} já está no pátio desde ${fmtDate(ja.date)} ${ja.time} (${n0(ja.pesoBruto)} kg). Feche a pesagem dela antes.`;
       if (v.dono !== 'terceiro') v.depositante = '';
+      if (v.aguardaAmostra) { // já pesada (com a tara): espera só a amostra
+        if (!(Number(v.pesoBruto) > Number(v.tara))) return 'O peso da balança precisa ser maior que a tara do caminhão';
+        upsert('pesagens', {id: uid(), ...v, placa, status: 'patio', chegadaPor: quemUsa(), criadoEm: Date.now()});
+        showToast(`Placa ${placa}: carga de ${n0(v.pesoBruto - v.tara)} kg. Falta a amostra: lance em Pátio → Lançar amostra.`); go('graos/moega'); return;
+      }
       const tv = v.usarTara !== 'pesar' && typeof taraValida === 'function' ? taraValida(placa) : null;
       if (tv && v.pesoBruto <= tv.kg) return `Peso bruto menor que a tara cadastrada da placa ${placa} (${n0(tv.kg)} kg). Confira o peso.`;
       const idP = uid();
@@ -430,7 +486,7 @@ function salvarChegada(v) {
 }
 function fecharPesagem(id, usarTaraCad = false) {
   const p = find('pesagens', id); if (!p || p.status !== 'patio') return;
-  const {id: _i, status: _s, criadoEm: _c, usarTara: _u, ...dados} = p;
+  const {id: _i, status: _s, criadoEm: _c, usarTara: _u, aguardaAmostra: _a, ...dados} = p;
   const pd = padroesDoProduto(p.produto), gravados = Object.fromEntries(Object.keys(pd).filter(k => dados[k] !== '' && dados[k] != null).map(k => [k, dados[k]]));
   romaneioForm({...dados, pesagemId: id, entrada: `${p.date}T${p.time || '00:00'}`, ...pd, ...gravados, ...(usarTaraCad ? {usarTaraCad: true} : {})}); // contrato escolhido na chegada vale
 }
@@ -441,9 +497,10 @@ function excluirPesagem(id) {
     onSubmit: v => { upsert('pesagens', {...p, status: 'cancelada', canceladaEm: agoraISO(), canceladaPor: quemUsa(), motivo: v.motivo}); showToast(`Placa ${p.placa} retirada do pátio`); go('graos/moega'); }});
 }
 function blocoPatio() {
-  const ps = noPatio(); if (!ps.length) return ''; // só aparece quando tem caminhão esperando pesar vazio
-  return `<section class="card panel"><div class="section-title" style="margin:0 0 8px"><h3>Pátio — falta pesar vazio${ps.length ? ` (${ps.length})` : ''}</h3></div>
-    ${ps.length ? ps.map(p => { const m = minutosPatio(p); return `<div class="hoje-item patio-item"><span class="alert-icon ${m > 120 ? 'orange' : 'green'}">⚖</span><div><strong>${esc(p.placa)} • ${n0(p.pesoBruto)} kg bruto</strong><small>${esc(nomeProd(p.produto, p.produtoNome))} • ${esc(p.dono === 'terceiro' ? 'Terceiro: ' + p.depositante : fieldName(p.fieldId) || 'Próprio')} • chegou ${fmtDate(p.date).slice(0, 5)} ${esc(p.time || '')} (há ${m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'})</small></div><div class="btn-row" style="margin:0">${typeof taraValida === 'function' && taraValida(p.placa) ? mini('Usar tara cadastrada', 'gr-tara-cad', p.id) : ''}${mini('Pesar vazio', 'gr-tara', p.id)}${mini('Tirar', 'gr-patio-del', p.id)}</div></div>`; }).join('')
+  const ps = noPatio(); if (!ps.length) return ''; // só aparece quando tem caminhão esperando pesar vazio ou a amostra
+  const soAmostra = ps.every(p => p.aguardaAmostra), algumaAmostra = ps.some(p => p.aguardaAmostra);
+  return `<section class="card panel"><div class="section-title" style="margin:0 0 8px"><h3>Pátio — ${soAmostra ? 'falta a amostra' : algumaAmostra ? 'falta pesar vazio ou a amostra' : 'falta pesar vazio'} (${ps.length})</h3></div>
+    ${ps.length ? ps.map(p => { const m = minutosPatio(p); return `<div class="hoje-item patio-item"><span class="alert-icon ${m > 120 ? 'orange' : 'green'}">⚖</span><div><strong>${esc(p.placa)} • ${p.aguardaAmostra ? `carga ${n0(p.pesoBruto - p.tara)} kg • falta a amostra` : `${n0(p.pesoBruto)} kg bruto`}</strong><small>${esc(nomeProd(p.produto, p.produtoNome))} • ${esc(p.dono === 'terceiro' ? 'Terceiro: ' + p.depositante : fieldName(p.fieldId) || 'Próprio')} • chegou ${fmtDate(p.date).slice(0, 5)} ${esc(p.time || '')} (há ${m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'})</small></div><div class="btn-row" style="margin:0">${p.aguardaAmostra ? mini('Lançar amostra', 'gr-amostra', p.id) : `${typeof taraValida === 'function' && taraValida(p.placa) ? mini('Usar tara cadastrada', 'gr-tara-cad', p.id) : ''}${mini('Pesar vazio', 'gr-tara', p.id)}`}${mini('Tirar', 'gr-patio-del', p.id)}</div></div>`; }).join('')
       : '<p class="nota" style="margin:0">Nenhum caminhão esperando. Quando a carga chega sem a tara, ela fica aqui até pesar o caminhão vazio.</p>'}</section>`;
 }
 function blocoExcluidos() {
@@ -730,7 +787,7 @@ function fluxoGraos(atual) {
   const cheio = equipDoTipo('Silo/Armazém').some(m => { const d = saldoSilo(m); return d.cap && d.saldo > d.cap + 1; });
   const ultLeit = l => (l.leituras || []).at(-1);
   const etapas = [
-    ['moega', 'Moega', hoje.length ? `${hoje.length} ${hoje.length === 1 ? 'carga' : 'cargas'} hoje` : 'Nenhuma carga hoje', [hoje.length ? kgT(hoje.reduce((a, r) => a + (r.calc?.pesoFinal || 0), 0)) + ' recebidas' : '', patio ? `${patio} no pátio esperando pesar vazio` : ''].filter(Boolean).join(' • ')],
+    ['moega', 'Moega', hoje.length ? `${hoje.length} ${hoje.length === 1 ? 'carga' : 'cargas'} hoje` : 'Nenhuma carga hoje', [hoje.length ? kgT(hoje.reduce((a, r) => a + (r.calc?.pesoFinal || 0), 0)) + ' recebidas' : '', patio ? `${patio} no pátio esperando ${noPatio().every(p => p.aguardaAmostra) ? 'a amostra' : noPatio().some(p => p.aguardaAmostra) ? 'pesar vazio ou a amostra' : 'pesar vazio'}` : ''].filter(Boolean).join(' • ')],
     ['secador', 'Secador', abertas.length ? `Secando ${abertas.map(l => { const u = ultLeit(l); return nomeProd(l.produto, l.produtoNome).toLowerCase() + (numOuU(u?.umidade) != null ? ' a ' + n1(u.umidade) + '%' : ''); }).join(', ')}` : 'Parado', espera.length ? `${espera.length} ${espera.length === 1 ? 'carga' : 'cargas'} da moega esperando (${kgT(kgEsp)})` : 'Nenhuma carga esperando'],
     ['silos', 'Silos', silos.length ? `${kgT(saldo)} armazenadas` : 'Nenhum silo cadastrado', cheio ? 'Silo acima da capacidade' : cap ? `${n0(saldo / cap * 100)}% da capacidade` : '']];
   return `<nav class="fluxo-graos" aria-label="Etapas do grão">${etapas.map(([a, nome, linha1, linha2], k) => `${k ? '<span class="fluxo-seta" aria-hidden="true">→</span>' : ''}<button class="fluxo-etapa ${a === atual ? 'atual' : ''} ${a === 'silos' && cheio ? 'alerta' : ''}" data-act="nav" data-id="graos/${a}"${a === atual ? ' aria-current="page"' : ''}>${window.iconeMenu ? `<span class="fluxo-ic">${window.iconeMenu('graos/' + a, 38)}</span>` : ''}<small>${k + 1}. ${nome}</small><b>${esc(linha1)}</b>${linha2 ? `<span>${esc(linha2)}</span>` : ''}</button>`).join('')}</nav>`;
@@ -912,7 +969,7 @@ function movimentosDialog(siloId) {
 
 Object.assign(ACTIONS, {
   // gr-carga: o formulário simples da moega; gr-romaneio e gr-chegada, os dois completos de antes (continuam para a bateria de testes)
-  'gr-carga': cargaForm, 'gr-romaneio': () => romaneioForm(), 'gr-chegada': chegadaForm, 'gr-tara': fecharPesagem, 'gr-patio-del': excluirPesagem, 'gr-rom-edit': id => romaneioForm(find('romaneios', id)), 'gr-rom-del': excluirRomaneio,
+  'gr-carga': cargaForm, 'gr-romaneio': () => romaneioForm(), 'gr-chegada': chegadaForm, 'gr-tara': fecharPesagem, 'gr-amostra': amostraForm, 'gr-patio-del': excluirPesagem, 'gr-rom-edit': id => romaneioForm(find('romaneios', id)), 'gr-rom-del': excluirRomaneio,
   'gr-secar': id => iniciarSecagemForm(id), 'gr-leitura': leituraForm, 'gr-finalizar': finalizarSecagemForm,
   'gr-lote-del': id => confirmDialog('Excluir esta secagem? As cargas voltam para “esperando secagem” e o grão seco sai do silo.', () => { remove('lotesSecagem', id); go('graos/secador'); }),
   'gr-saida': id => saidaSiloForm(id), 'gr-termo': termometriaForm, 'gr-cap': capacidadeForm, 'gr-movs': movimentosDialog,

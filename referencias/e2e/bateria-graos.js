@@ -495,6 +495,20 @@ async () => {
     const rr2 = db.romaneios.filter(x => x.operacaoId === opCol.id).at(-1);
     T('CAR-09', 'Chegou carga', 'Dois caminhões na colheita: sem tocar no caminhão não grava; tocando no JAA-1B22 vem a tara dele', `recusado • 16100 • ${br(51000 - 16100, 0)} kg`,
       `${rq.salvo ? 'gravou sem caminhão' : 'recusado'} • ${tq} • ${rr2 ? br(rr2.calc.liquido, 0) + ' kg ' + rr2.placa : 'sem romaneio'}`, !rq.salvo && Number(tq) === 16100 && rr2?.placa === 'JAA-1B22' && rr2.calc.liquido === 34900); }
+  // Só o caminhão e o peso da balança: a carga espera a amostra no pátio; "Lançar amostra" fecha o romaneio
+  ACTIONS['gr-carga'](); await espera(40);
+  { const f = document.querySelector('#dialog form'); document.querySelector('.carga-cam [data-cam="IXY4E21"]')?.click(); await espera(20);
+    const vis = [...f.querySelectorAll('.field')].filter(x => !x.hidden && x.offsetParent && !x.closest('details:not([open])')).map(x => x.querySelector('input,select,textarea')?.name);
+    const nR0 = db.romaneios.length; f.elements.pesoBruto.value = '47500'; f.requestSubmit(); await espera(40);
+    const pa = noPatio().find(p => chavePlaca(p.placa) === 'IXY4E21' && p.aguardaAmostra);
+    T('CAR-10', 'Chegou carga', 'Só o caminhão e o peso da balança: talhão, produto e tara vêm do caminhão; sem a amostra a carga espera no pátio (sem romaneio ainda)', `só o peso • pátio falta amostra • ${br(47500 - 15350, 0)} kg • ${fieldName(F1)}`,
+      `${vis.join(',')} • ${pa ? 'pátio falta amostra • ' + br(pa.pesoBruto - pa.tara, 0) + ' kg • ' + fieldName(pa.fieldId) : 'não foi para o pátio'} • ${db.romaneios.length - nR0} romaneio`,
+      vis.join(',') === 'pesoBruto' && pa && pa.tara === 15350 && pa.fieldId === F1 && pa.produto === 'soja' && db.romaneios.length === nR0 && /falta a amostra/.test(VIEWS.graos('moega')));
+    const rA = await F('gr-amostra', pa?.id, {umidade: '17', impureza: '1'}, 1); // mesma placa há pouco (CAR-08): confirma que é outra viagem
+    const rr3 = db.romaneios.find(x => x.pesagemId === pa?.id), pf = find('pesagens', pa?.id);
+    T('CAR-11', 'Chegou carga', 'Lançar amostra: só umidade e impureza; o romaneio fecha com a tara cadastrada, vai ao secador pela umidade e a pesagem sai do pátio', `romaneio ${br(47500 - 15350, 0)} kg • secador • tara cadastrada • fechada`,
+      `${rr3 ? 'romaneio ' + br(rr3.calc.liquido, 0) + ' kg • ' + rr3.destinoTipo + ' • ' + (rr3.taraCadastrada ? 'tara cadastrada' : 'tara digitada') : 'sem romaneio ' + rA.msgs.join(' / ')} • ${pf?.status}`,
+      rA.salvo && rr3 && rr3.calc.liquido === 32150 && rr3.destinoTipo === 'secador' && rr3.taraCadastrada && rr3.umidade === 17 && rr3.fieldId === F1 && pf?.status === 'fechada'); }
   closeModal();
   const telaM = VIEWS.graos('moega');
   T('CAR-06', 'Chegou carga', 'Moega com um botão só para lançar: "+ Chegou carga" (sem "Chegada do caminhão" e "Carga na moega")', 'um botão', /gr-carga/.test(telaM) && !/data-act="gr-chegada"/.test(telaM) && !/data-act="gr-romaneio"/.test(telaM) ? 'um botão' : 'botões antigos ainda aparecem',
