@@ -415,6 +415,9 @@ async () => {
   const htmlP = VIEWS.graos('pesagens'), linhasP = (htmlP.match(/<tr data-act="nav" data-id="graos\/romaneio\//g) || []).length;
   T('REL-01', 'Relatório', 'Relatório de pesagem: uma linha por carga e total = soma do bruto, da tara e do líquido (bruto − tara)', `${db.romaneios.length} linhas • bruto ${br(somaB, 0)} • tara ${br(somaT, 0)} • líquido ${br(somaB - somaT, 0)}`,
     `${linhasP} linhas • bruto ${br(tP.bruto, 0)} • tara ${br(tP.tara, 0)} • líquido ${br(tP.liq, 0)}`, linhasP === db.romaneios.length && tP.bruto === somaB && tP.tara === somaT && tP.liq === somaB - somaT && /class="pes-total"/.test(htmlP));
+  T('REL-03', 'Relatório', 'Dois totais: sem desconto (líquido) e com desconto (final = líquido − descontos), na tela e no rodapé da tabela', `sem ${br(tP.liq, 0)} • com ${br(tP.liq - tP.desc, 0)} • 2 linhas de total`,
+    `sem ${br(tP.liq, 0)} • com ${br(tP.fin, 0)} • ${(htmlP.match(/class="pes-total/g) || []).length} linhas de total`,
+    /Total sem desconto<\/small><b>[^<]*/.test(htmlP) && htmlP.includes(`Total sem desconto</small><b>${n0(tP.liq)} kg`) && htmlP.includes(`Total com desconto</small><b>${n0(tP.fin)} kg`) && Math.abs(tP.fin - (tP.liq - tP.desc)) < 1 && (htmlP.match(/class="pes-total/g) || []).length === 2);
   Object.assign(relPes, {produto: 'soja'});
   const tSoja = totaisPesagem(cargasPesagem()), nSoja = db.romaneios.filter(x => x.produto === 'soja').length;
   T('REL-02', 'Relatório', 'Filtro por produto: só as cargas de soja entram na soma', `${nSoja} cargas de soja`, `${tSoja.cargas} cargas`, tSoja.cargas === nSoja && nSoja > 0);
