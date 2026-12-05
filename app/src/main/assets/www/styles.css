@@ -2670,3 +2670,13 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .pt-nav.ok .pt-seta{background:var(--green)}
 .pt-irpara{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:10px}.pt-irpara select{flex:1;min-width:140px}
 .pt-bts{margin:0 0 6px}.pt-res summary{cursor:pointer;padding:10px 0;color:var(--muted)}.pt-row.feito strong{text-decoration:line-through;opacity:.7}
+/* Roteiros (roteiros.js) e rastro (rastro.js) */
+.rt-mk{background:none;border:0}.rt-mk span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid #14202b;box-shadow:0 2px 6px rgba(0,0,0,.45);font:800 13px/1 system-ui,sans-serif}
+.rt-mk span.prox{outline:3px solid #ffd84d;outline-offset:2px}
+.rt-prox,.rt-fim{display:grid;gap:10px;margin-bottom:10px}.rt-prox b,.rt-fim b{font-size:1.1rem}.rt-prox small,.rt-fim small{display:block;color:var(--muted)}
+.rt-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;color:var(--muted)}.rt-leg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.rt-novos .btn-row{margin:0 0 8px}
+.rs-chip,.rs-chegou{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.rs-chip>div,.rs-chegou>div:first-child{flex:1;min-width:180px;display:grid;gap:2px}.rs-chip small,.rs-chegou small{color:var(--muted)}
+.rs-chip{border-color:#eb5757}.rs-rec{color:#eb5757;font-size:1.3rem;animation:rsPisca 1.2s infinite}@keyframes rsPisca{50%{opacity:.25}}
+.rs-chegou{border-color:var(--green)}.rs-chegou .btn-row{margin:0}

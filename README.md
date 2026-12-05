@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta13` — **Roteiros no campo, rastro da operação e aviso ao chegar no talhão (GPS, sem internet).**
+- **🐛 Monitoramento com roteiro** (Talhões → Mapa → Roteiros e rastro, ou Pragas e doenças → Roteiro no campo): o app sorteia os pontos dentro do talhão (1 a cada 10 ha, mínimo 5, em zigue-zague), leva você de ponto em ponto (seta e distância, avisa e vibra ao chegar) e em cada um você lança o que achou. Ao concluir vira o monitoramento do talhão (média dos pontos) e sai o **mapa da infestação**: cada ponto verde, amarelo ou vermelho pelo nível de ação.
+- **🧪 Amostra de solo em grade:** a grade de pontos no talhão (1 a cada 5 ha), numerada para o saco (T07-A01, A02…), guia até cada um e marca o que foi coletado. Na análise de solo, "Ponto da grade" liga o laudo ao ponto.
+- **🚜 Gravar rastro da operação:** durante a operação em andamento, grava por onde a máquina passou e pinta no mapa a faixa feita com a largura de trabalho (lembrada na máquina), com km rodados e % do talhão coberto. Fica na operação ("Rastro (GPS)" no detalhe). O app precisa ficar aberto enquanto grava; continua gravando mesmo em outras telas do app.
+- **Chegou no talhão:** com o 📍 Onde estou ligado, ao entrar num talhão com operação programada o app vibra e pergunta "Iniciar agora?" (o início segue o fluxo normal: horímetro, checklist e foto; o lugar da chegada fica registrado).
+- Corrigido: o mapa às vezes dava erro ao trocar de tela.
+
 `1.2.29-beta12` — **GPS no campo sem internet: Onde estou, Marcar ponto e Ir até.**
 - **📍 Onde estou** no mapa dos talhões (e no desenhar no satélite): o ponto azul acompanha você, com o círculo da precisão, e o quadro acima do mapa diz em qual talhão você está ("Você está no Talhão 07 (Soja) • precisão 4 m") ou a distância até o mais perto. Toque de novo em "Parar localização" (ou saia do mapa) para desligar o GPS.
 - Usa só os satélites do celular: funciona sem internet. Sem internet a primeira leitura pode levar 1 a 2 min em área aberta; o app avisa e continua procurando.

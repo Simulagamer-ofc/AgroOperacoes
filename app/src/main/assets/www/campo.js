@@ -140,7 +140,7 @@ VIEWS.pragas = () => {
   // Último monitoramento de cada alvo em cada talhão
   const ultimos = Object.values(lista.reduce((acc, x) => { const k = x.fieldId + '|' + x.alvo.toLowerCase(); acc[k] ||= x; return acc; }, {}));
   const acima = ultimos.filter(atingiuNivel);
-  return head('Pragas e doenças (MIP)', 'Monitoramento por talhão: média dos pontos e nível de ação informado', btn('+ Monitoramento', 'mip-new')) +
+  return head('Pragas e doenças (MIP)', 'Monitoramento por talhão: média dos pontos e nível de ação informado', (typeof rtNovoForm === 'function' ? btn('🐛 Roteiro no campo (GPS)', 'rt-novo', 'monitoramento', 'secondary') : '') + btn('+ Monitoramento', 'mip-new')) +
     (lista.length ? `<section class="es-kpis">
       <article class="card kpi ${acima.length ? 'alerta' : ''}"><div class="label">No nível de ação</div><div class="value">${acima.length ? '! ' : ''}${acima.length}</div><div class="hint">${esc(acima.map(x => `${x.alvo} (${fieldName(x.fieldId)})`).join(', ') || 'nenhum alvo no nível informado')}</div></article>
       <article class="card kpi"><div class="label">Monitoramentos em 7 dias</div><div class="value">${lista.filter(x => x.date >= daysAgo(6)).length}</div><div class="hint">${lista.length} no total</div></article>
