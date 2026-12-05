@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {caixa, caixaFoto, tamanhoFoto, escolherImagem, ITEM_OK, lerItens, lerTalhoes, poligono} from './nucleo.ts';
+import {caixa, caixaFoto, dentroDe, gradeNdvi, tamanhoFoto, tamanhoGrade, escolherImagem, ITEM_OK, lerItens, lerTalhoes, poligono} from './nucleo.ts';
 
 Deno.test('talhões: aceita só contornos válidos', () => {
   const ts = lerTalhoes({talhoes: [
@@ -59,4 +59,17 @@ Deno.test('mapa sem internet: caixa válida e tamanho da foto a 10 m', () => {
   assert.ok(Math.abs(w - 588) <= 2 && Math.abs(h - 557) <= 2, `${w}x${h}`); // ~5,9 km × 5,6 km
   const [w2, h2] = tamanhoFoto([-52.6, -28.5, -52.3, -28.2]); // ~29 × 33 km → limitado a 2400
   assert.ok(Math.max(w2, h2) === 2400 && w2 < 2400);
+});
+
+Deno.test('zonas: grade de NDVI só dentro do contorno', () => {
+  const pts: [number, number][] = [[-28.30, -52.40], [-28.30, -52.39], [-28.31, -52.39], [-28.31, -52.40]]; // quadrado ~980 × 1110 m
+  assert.ok(dentroDe(-28.305, -52.395, pts)); assert.ok(!dentroDe(-28.32, -52.395, pts));
+  const area = [-52.401, -28.311, -52.389, -28.299], [w, h] = tamanhoGrade(area);
+  assert.ok(w > 100 && w <= 160 && h > 100 && h <= 160, `${w}x${h}`);
+  const cam = new Float32Array(w * h).fill(0.75); cam[0] = NaN; // 0,75 no PNG = NDVI 0,7
+  const g = gradeNdvi(cam, w, h, area, pts);
+  assert.equal(g[0], null); // canto fora do contorno
+  const meio = g[Math.floor(h / 2) * w + Math.floor(w / 2)];
+  assert.equal(meio, 700);
+  assert.ok(g.filter(x => x != null).length > 0.6 * w * h);
 });

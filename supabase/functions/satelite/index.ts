@@ -4,11 +4,13 @@
 // acao=tile (GET item, z, x, y): mosaico colorido do NDVI para o mapa do app.
 // acao=foto (GET o, s, l, n): foto de satélite em cor natural da fazenda (Sentinel-2, 10 m, a data mais recente limpa)
 //   para guardar no celular e usar o mapa sem internet. Copernicus: uso livre, inclusive comercial, com o crédito.
+// acao=grade (POST {pontos}): NDVI do talhão em grade de 10 m (imagem limpa mais recente, até 60 dias) para as zonas
+//   do talhão e a parte mais fraca.
 // acao=desenhar (GET lat, lon): contorno do talhão tocado, desenhado pelo NDVI de até 3 datas limpas (Sentinel-2, 10 m)
 //   num quadro de 2,4 km em volta do toque.
 // Imagens do catálogo aberto do Planetary Computer; não precisa de chave. Só a chave pública do app entra.
 import {camadaDoPng, contornoDaMascara, lerPng, opcoesDoToque, rascunho, type Segmento, simplificarAnel} from './desenho.ts';
-import {caixa, caixaDoPonto, caixaFoto, candidatas, tamanhoFoto, datasEspacadas, COLECAO, colecaoDe, DETALHE, type Item, LIMPA, lerItens, lerTalhoes, NDVI_DE, NUVEM_DE, poligono, type Talhao} from './nucleo.ts';
+import {caixa, caixaDoPonto, caixaFoto, candidatas, gradeNdvi, tamanhoFoto, tamanhoGrade, datasEspacadas, COLECAO, colecaoDe, DETALHE, type Item, LIMPA, lerItens, lerTalhoes, NDVI_DE, NUVEM_DE, poligono, type Talhao} from './nucleo.ts';
 
 const CHAVE_APP = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK'; // chave pública do app (mesma do nuvem.js)
 const PC = 'https://planetarycomputer.microsoft.com';
@@ -124,6 +126,28 @@ async function foto(q: URLSearchParams) {
     'X-Data': it.data.slice(0, 10), 'X-Caixa': area.join(','), 'Access-Control-Expose-Headers': 'X-Data, X-Caixa'}});
 }
 
+async function grade(corpo: unknown) {
+  const ts = lerTalhoes({talhoes: [{id: 't', pontos: (corpo as {pontos?: unknown})?.pontos}]}); if (!ts.length) return json({erro: 'envie o contorno do talhão'}, 400);
+  const t = ts[0], [o0, s0, l0, n0] = caixa([t]), mLa = 20 / 111320, mLo = 20 / (111320 * Math.cos(s0 * Math.PI / 180));
+  const area = [o0 - mLo, s0 - mLa, l0 + mLo, n0 + mLa].map(v => Math.round(v * 1e6) / 1e6), [o, s, l, n] = area, [w, h] = tamanhoGrade(area);
+  if ((n - s) * 111320 > 20000 || (l - o) * 111320 > 25000) return json({erro: 'talhão grande demais para a grade'}, 400);
+  const chave = 'g:' + JSON.stringify(t.pontos), c = cache.get(chave);
+  if (c && Date.now() - c.em < VALIDADE) return json(c.r);
+  const ate = new Date(), desde = new Date(ate.getTime() - 60 * 86400000);
+  let it: Item | null = null;
+  for (const i of candidatas(await buscar('s2', area, desde, ate), area, 10)) {
+    try { const st = await stats(i, NUVEM_DE.s2, poligono(t), 30000); if (st && (st.count || 0) > 0 && (st.mean ?? 1) <= 0.05) { it = i; break; } } catch { /* próxima */ }
+  }
+  if (!it) return json({erro: 'Sem imagem limpa do talhão nos últimos 60 dias (nuvens).'}, 404);
+  const url = `${PC}/api/data/v1/item/bbox/${o},${s},${l},${n}/${w}x${h}.png?${new URLSearchParams({collection: COLECAO.s2, item: it.id, expression: NDVI_DE.s2, asset_as_band: 'true', rescale: '-0.2,1'})}`;
+  const r = await pedir(url, {}, 40000);
+  if (!r.ok) return json({erro: 'imagem indisponível agora'}, 502);
+  const cam = camadaDoPng(await lerPng(new Uint8Array(await r.arrayBuffer())));
+  const res = {data: it.data.slice(0, 10), item: it.id, caixa: area, w, h, v: gradeNdvi(cam.slice(0, w * h), w, h, area, t.pontos)};
+  cache.set(chave, {em: Date.now(), r: res});
+  return json(res, 200, {'Cache-Control': 'private, max-age=3600'});
+}
+
 async function mosaico(q: URLSearchParams) {
   const item = q.get('item') || '', col = colecaoDe(item), z = Number(q.get('z')), x = Number(q.get('x')), y = Number(q.get('y'));
   if (!col || ![z, x, y].every(Number.isInteger) || z < 8 || z > 18 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return json({erro: 'pedido inválido'}, 400);
@@ -141,6 +165,7 @@ Deno.serve(async req => {
     if (q.get('acao') === 'tile' && req.method === 'GET') return await mosaico(q);
     if (q.get('acao') === 'desenhar' && req.method === 'GET') return await desenhar(q);
     if (q.get('acao') === 'foto' && req.method === 'GET') return await foto(q);
+    if (q.get('acao') === 'grade' && req.method === 'POST') return await grade(await req.json().catch(() => null));
     if (q.get('acao') === 'ndvi' && req.method === 'POST') {
       const ts = lerTalhoes(await req.json().catch(() => null));
       if (!ts.length) return json({erro: 'envie os talhões com o contorno'}, 400);

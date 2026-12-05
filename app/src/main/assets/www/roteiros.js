@@ -87,9 +87,9 @@ VIEWS.roteiro = id => {
     : prox ? `<section class="card panel rt-prox"><div><b>Próximo: ponto ${prox.n}${mon ? '' : ` (${rtEtiqueta(r, prox)})`}</b><small>${feitos.length} de ${r.pontos.length} feitos</small></div>
         <div class="btn-row">${btn('🧭 Ir até o ponto ' + prox.n, 'rt-ir', r.id)}${btn((mon ? '✍ Lançar ponto ' : '✓ Coletei o ponto ') + prox.n, 'rt-lancar', r.id, 'secondary')}${btn('Pular', 'rt-pular', r.id, 'secondary')}</div></section>`
     : `<section class="card panel rt-prox"><b>Todos os pontos feitos</b><div class="btn-row">${btn('Concluir roteiro', 'rt-concluir', r.id)}</div></section>`;
-  const linhas = r.pontos.map(p => `<tr><td><b>${p.n}</b></td>${mon ? '' : `<td>${rtEtiqueta(r, p)}</td>`}<td>${p.feito ? (mon ? `<b>${esc(String(p.valor ?? ''))}</b> ${esc(r.unidade || '')}` : '✓ coletada') : p.pulado ? 'pulado' : '—'}</td><td>${esc(p.nota || '')}</td><td>${p.feito || p.pulado ? mini('Refazer', 'rt-refazer', r.id + '|' + p.n) : ''}</td></tr>`).join('');
+  const linhas = r.pontos.map(p => `<tr><td><b>${p.n}</b></td>${mon ? '' : `<td>${rtEtiqueta(r, p)}</td>`}<td>${p.feito ? (mon ? `<b>${num(p.valor ?? 0, 0)}</b> ${esc(r.unidade || '')}` : '✓ coletada') : p.pulado ? 'pulado' : '—'}</td><td>${esc(p.nota || '')}</td><td>${p.feito || p.pulado ? mini('Refazer', 'rt-refazer', r.id + '|' + p.n) : ''}</td></tr>`).join('');
   return head(`${mon ? '🐛' : '🧪'} ${RT_TIPOS[r.tipo].nome}`, `${esc(f?.name || '')} • ${mon ? esc(r.alvo || '') + ' • ' : ''}${r.pontos.length} pontos • 1 a cada ${um1(r.haPorPonto)} ha • ${fmtDate(r.date)}`,
-    btn('← Mapa', 'nav', 'mapatalhoes', 'secondary') + btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary') + btn('Excluir', 'rt-del', r.id, 'secondary del')) +
+    btn('← Mapa', 'nav', 'mapatalhoes', 'secondary') + btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary') + btn('PDF', 'rt-pdf', r.id, 'secondary') + btn('Enviar PDF', 'rt-pdf-enviar', r.id, 'secondary') + btn('Excluir', 'rt-del', r.id, 'secondary del')) +
     painel + `<section class="card tm-caixa"><div class="tm-mapa" id="tmMapa" aria-label="Mapa do roteiro"></div>${tmAvisoSemImagem}</section>
     <div class="section-title"><h3>Pontos</h3></div><section class="card panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nº</th>${mon ? '' : '<th>Etiqueta</th>'}<th>${mon ? 'Encontrado' : 'Amostra'}</th><th>Obs.</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
     ${mon ? '' : '<p class="nota">Escreva a etiqueta no saco de cada ponto. Quando o laudo chegar, lance a análise de solo e escolha o ponto da grade (em mais opções).</p>'}</section>`;
@@ -177,3 +177,71 @@ Object.assign(ACTIONS, {
 });
 
 if (typeof TM_OUVINTES !== 'undefined') TM_OUVINTES.push(rtAoMover);
+
+// ---------- PDF do roteiro (mapa da infestação ou grade de solo) ----------
+/** Desenha o talhão e os pontos num quadro (para o PDF). Fundo: a foto guardada da fazenda (Sentinel-2), se cobrir. */
+async function rtMapaImagem(r, W = 1400, H = 900) {
+  const f = find('fields', r.fieldId), ct = f?.contorno?.pontos?.length > 2 ? f.contorno.pontos : [], todos = [...ct, ...r.pontos.map(p => [p.lat, p.lon])];
+  const la = todos.map(p => p[0]), lo = todos.map(p => p[1]), lat0 = (Math.min(...la) + Math.max(...la)) / 2, k = Math.cos(lat0 * Math.PI / 180);
+  let s = Math.min(...la), n = Math.max(...la), o = Math.min(...lo), l = Math.max(...lo);
+  const mLa = (n - s) * .12 || .002, mLo = (l - o) * .12 || .002; s -= mLa; n += mLa; o -= mLo; l += mLo;
+  // mesma escala nos dois eixos (metros)
+  const larM = (l - o) * k, altM = n - s, esc = Math.min(W / larM, H / altM), dx = (W - larM * esc) / 2, dy = (H - altM * esc) / 2;
+  const X = lon => dx + (lon - o) * k * esc, Y = lat => H - dy - (lat - s) * esc;
+  const cv = Object.assign(document.createElement('canvas'), {width: W, height: H}), c = cv.getContext('2d');
+  c.fillStyle = '#dfe7dc'; c.fillRect(0, 0, W, H);
+  // Fundo de satélite guardado no celular (mapa sem internet)
+  try {
+    const info = typeof tmOffInfo === 'function' ? tmOffInfo() : null, cache = info && globalThis.caches ? await caches.open(TM_OFF_CACHE) : null, resp = cache && await cache.match(TM_OFF_ARQ);
+    if (resp) {
+      const img = await createImageBitmap(await resp.blob()), [io, is, il, in_] = info.caixa;
+      c.drawImage(img, X(io), Y(in_), X(il) - X(io), Y(is) - Y(in_));
+    }
+  } catch { /* sem fundo */ }
+  if (ct.length) {
+    c.beginPath(); ct.forEach(([a, b], i) => i ? c.lineTo(X(b), Y(a)) : c.moveTo(X(b), Y(a))); c.closePath();
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#ffffff'; c.stroke(); c.lineWidth = 2; c.strokeStyle = '#1d2a36'; c.stroke();
+  }
+  c.setLineDash([8, 10]); c.lineWidth = 2; c.strokeStyle = 'rgba(29,42,54,.55)'; c.beginPath(); r.pontos.forEach((p, i) => i ? c.lineTo(X(p.lon), Y(p.lat)) : c.moveTo(X(p.lon), Y(p.lat))); c.stroke(); c.setLineDash([]);
+  const mon = r.tipo === 'monitoramento';
+  r.pontos.forEach(p => {
+    const x = X(p.lon), y = Y(p.lat), cor = rtCor(r, p);
+    c.beginPath(); c.arc(x, y, 20, 0, 2 * Math.PI); c.fillStyle = cor; c.fill(); c.lineWidth = 3; c.strokeStyle = '#14202b'; c.stroke();
+    c.fillStyle = cor === '#ffffff' || cor === '#f2c94c' ? '#14202b' : '#ffffff'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(p.n), x, y + 1);
+    const rot = mon ? (p.feito ? num(p.valor, 0) : '') : rtEtiqueta(r, p);
+    if (rot) { c.font = 'bold 17px sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,.9)'; c.strokeText(rot, x, y + 36); c.fillStyle = '#14202b'; c.fillText(rot, x, y + 36); }
+  });
+  // Norte e escala
+  c.fillStyle = 'rgba(255,255,255,.88)'; c.fillRect(W - 78, 18, 58, 74); c.fillStyle = '#14202b'; c.beginPath(); c.moveTo(W - 49, 28); c.lineTo(W - 62, 66); c.lineTo(W - 49, 58); c.lineTo(W - 36, 66); c.closePath(); c.fill();
+  c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.fillText('N', W - 49, 84);
+  const pxM = esc / 111320, metros = [50, 100, 200, 250, 500, 1000, 2000].find(m => m * pxM >= W * .12) || 2000, px = metros * pxM; // esc é por grau
+  c.fillStyle = 'rgba(255,255,255,.88)'; c.fillRect(18, H - 58, px + 24, 40); c.fillStyle = '#14202b'; c.fillRect(30, H - 32, px, 6);
+  c.font = '16px sans-serif'; c.textAlign = 'left'; c.fillText(metros >= 1000 ? `${metros / 1000} km` : `${metros} m`, 30, H - 42);
+  return {src: cv.toDataURL('image/jpeg', .9), w: W, h: H};
+}
+async function rtPdf(id, enviar = false) {
+  const r = find('roteiros', id); if (!r) return;
+  if (!window.jspdf?.jsPDF || typeof pdfMercaPlant !== 'function') return showToast('Gerador de PDF não carregou. Atualize a página.', true);
+  const f = find('fields', r.fieldId), mon = r.tipo === 'monitoramento', feitos = rtFeitos(r);
+  const media = feitos.length ? feitos.reduce((s, p) => s + (Number(p.valor) || 0), 0) / feitos.length : 0, nivel = Number(r.nivelAcao);
+  const titulo = mon ? 'Monitoramento com roteiro' : 'Amostra de solo em grade', linha2 = `${f?.name || ''}${mon ? ' - ' + (r.alvo || '') : ''} - ${fmtDate(r.date)}`;
+  const P = pdfMercaPlant({titulo, linha2, continuacao: `${titulo} - ${f?.name || ''}`});
+  P.secao('Resumo');
+  P.cartoes(mon ? [['Média', `${um1(media)}`, r.unidade || ''], ['Pontos', `${feitos.length} de ${r.pontos.length}`, `1 a cada ${um1(r.haPorPonto)} ha`],
+    ['Nível de ação', nivel > 0 ? um1(nivel) : '-', nivel > 0 ? `${feitos.filter(p => Number(p.valor) >= nivel).length} pontos no nível ou acima` : 'não informado', nivel > 0 && media >= nivel ? [205, 64, 64] : undefined]]
+    : [['Pontos', String(r.pontos.length), `1 a cada ${um1(r.haPorPonto)} ha`], ['Coletadas', `${feitos.length} de ${r.pontos.length}`, ''], ['Profundidade', r.profundidade || '-', f?.contorno?.areaHa ? `${um1(f.contorno.areaHa)} ha no talhão` : '']]);
+  P.secao(mon ? 'Mapa da infestação' : 'Mapa da grade', f?.crop ? `${f.name} - ${f.crop}` : f?.name || '');
+  P.figura(await rtMapaImagem(r), mon ? 'Verde: abaixo da metade do nível de ação. Amarelo: perto do nível. Vermelho: no nível ou acima. Branco: não lançado. Número embaixo: o que foi encontrado.' : 'Etiqueta de cada ponto (escreva no saco da amostra).');
+  P.secao('Pontos');
+  const conferido = p => p.latReal != null ? (ptDistRumo({lat: p.latReal, lon: p.lonReal}, p).d <= 30 ? 'sim' : `a ${Math.round(ptDistRumo({lat: p.latReal, lon: p.lonReal}, p).d)} m`) : '-';
+  P.tabela(mon ? [{t: 'Nº', w: .7}, {t: 'Encontrado', w: 1.6, dir: true, negrito: true}, {t: 'Hora', w: 1.1}, {t: 'No ponto (GPS)', w: 1.4}, {t: 'Observação', w: 3.4}]
+    : [{t: 'Etiqueta', w: 1.4, negrito: true}, {t: 'Latitude', w: 1.5}, {t: 'Longitude', w: 1.5}, {t: 'Coletada', w: 1.1}, {t: 'Observação', w: 2.8}],
+    r.pontos.map(p => mon ? [String(p.n), p.feito ? `${num(p.valor, 0)} ${r.unidade || ''}` : p.pulado ? 'pulado' : '-', p.em ? new Date(p.em).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) : '-', conferido(p), p.nota || '']
+      : [rtEtiqueta(r, p), p.lat.toFixed(6), p.lon.toFixed(6), p.feito ? 'sim' : p.pulado ? 'pulado' : '-', p.nota || '']));
+  P.nota(mon ? `Pontos sorteados pelo app dentro do contorno do talhão (1 a cada ${um1(r.haPorPonto)} ha, em zigue-zague) e visitados com o GPS. "No ponto (GPS)": se quem lançou estava a até 30 m do ponto. O nível de ação é o informado pela recomendação técnica.`
+    : `Grade de pontos gerada pelo app dentro do contorno do talhão (1 a cada ${um1(r.haPorPonto)} ha). Coordenadas em graus decimais (WGS 84).`);
+  if (typeof assinaturasPadrao === 'function') P.assinaturas(assinaturasPadrao());
+  entregarPdf(P.finalizar(), `mercaplant-${mon ? 'monitoramento' : 'grade-solo'}-${(f?.name || 'talhao').replace(/\W+/g, '-').toLowerCase()}-${r.date}.pdf`, enviar,
+    mon ? `${titulo} - ${f?.name || ''} - ${r.alvo || ''}: média ${um1(media)} ${r.unidade || ''} em ${feitos.length} pontos` : `${titulo} - ${f?.name || ''}: ${r.pontos.length} pontos`);
+}
+Object.assign(ACTIONS, {'rt-pdf': id => rtPdf(id), 'rt-pdf-enviar': id => rtPdf(id, true)});

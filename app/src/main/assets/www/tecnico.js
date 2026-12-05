@@ -328,7 +328,7 @@ function tecNdvi(forcar = false) {
   tecNdviPedido = fetch(`${NUVEM.url}/functions/v1/satelite?acao=ndvi`, {method: 'POST', headers: {'Content-Type': 'application/json', apikey: NUVEM.chave},
     body: JSON.stringify({talhoes: fs.slice(0, 80).map(f => ({id: f.id, pontos: f.contorno.pontos.map(p => [Number(p[0]), Number(p[1])])}))})})
     .then(r => r.ok ? r.json() : Promise.reject(new Error('ndvi ' + r.status)))
-    .then(d => { const novo = {em: Date.now(), chave, ...d}; safeStorage.set(TEC_NDVI, JSON.stringify(novo)); return novo; })
+    .then(d => { const novo = {em: Date.now(), chave, ...d}; safeStorage.set(TEC_NDVI, JSON.stringify(novo)); if (typeof zvRegistrar === 'function') zvRegistrar(novo); return novo; })
     .catch(() => atual).finally(() => { tecNdviPedido = null; });
   return tecNdviPedido;
 }
@@ -344,7 +344,7 @@ function tecVigorDetalhe(v, f) {
   const est = estadioTalhao(f), cedo = est?.frac != null && est.frac < 0.25;
   return `<p>Índice de vegetação (NDVI) médio do talhão: <b>${num(v.ndvi, 2)}</b>${v.desvio != null ? `, variação ±${num(v.desvio, 2)}` : ''} na imagem de ${fmtDate(String(v.data).slice(0, 10))} (${v.nuvens ? `${num(v.nuvens)}% de nuvem sobre a fazenda` : 'sem nuvem sobre a fazenda'}; detalhe de ${num(v.detalhe)} m).</p>
     <p>Dois satélites gratuitos: o app procura a cada 6 horas e usa a imagem mais recente em que a fazenda está limpa — muitas vezes a cena tem nuvem em volta e a fazenda está aberta.</p>
-    <p>Quanto mais perto de 1, mais folha verde. Variação alta indica manchas: veja no mapa (modo Vigor) onde a lavoura está mais fraca.${cedo ? ' No começo do ciclo o índice é baixo mesmo: compare entre talhões da mesma idade.' : ''}</p>`;
+    <p>Quanto mais perto de 1, mais folha verde. Variação alta indica manchas: veja no mapa (modo Vigor) onde a lavoura está mais fraca.${cedo ? ' No começo do ciclo o índice é baixo mesmo: compare entre talhões da mesma idade.' : ''}</p>${f?.contorno?.pontos?.length > 2 ? `<div class="btn-row">${btn('Zonas e parte mais fraca', 'nav', 'zonas/' + f.id, 'secondary small')}</div>` : ''}`;
 }
 // Mapa do Início: modo "Vigor" (talhões pela média e o mapa colorido por cima)
 if (typeof I2_MODOS !== 'undefined' && !I2_MODOS.some(([k]) => k === 'vigor')) I2_MODOS.push(['vigor', 'Vigor']);

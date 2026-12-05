@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Edy: falar a pergunta pelo microfone (pedido só quando a pessoa toca no microfone) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Rastro da operação com a tela desligada: serviço em primeiro plano de localização (aviso fixo na barra) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Android 11+: deixa o app encontrar o serviço de reconhecimento de voz do aparelho -->
     <queries>
         <intent>
@@ -35,6 +38,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Rastro da operação: grava o GPS com a tela desligada (iniciado pela página, com o app aberto) -->
+        <service
+            android:name=".RastroServico"
+            android:exported="false"
+            android:foregroundServiceType="location" />
         <!-- Botão "Lembrar amanhã" das notificações de alerta -->
         <receiver
             android:name=".AlertaAcaoReceiver"

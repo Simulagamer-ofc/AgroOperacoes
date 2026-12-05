@@ -81,6 +81,15 @@
       },
       espaco(mm) { y += mm; },
       nada(msg) { fonte(9.5); cor(COR.suave); escrever(msg, M + 4, y + 1); y += 8; },
+      // Figura na largura da página (mapa): {src: dataURL JPEG, w, h}, até 125 mm de altura
+      figura(f, legenda) {
+        const k = Math.min(LARG / f.w, 125 / f.h), dw = f.w * k, dh = f.h * k;
+        garantir(dh + (legenda ? 10 : 4));
+        try { doc.addImage(f.src, 'JPEG', M + (LARG - dw) / 2, y, dw, dh); } catch { /* imagem ilegível */ }
+        y += dh + 2;
+        if (legenda) { fonte(7.5); cor(COR.suave); escrever(legenda, M + LARG / 2, y + 3, {align: 'center', maxWidth: LARG}); y += 6; }
+        y += 2;
+      },
       // Fotos em grade (3 por linha): lista de {src: dataURL JPEG, w, h, legenda}
       fotos(lista) {
         const gap = 4, col = 3, lw = (LARG - gap * (col - 1)) / col, maxH = 62;

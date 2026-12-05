@@ -64,6 +64,7 @@ object Alertas {
         Canal("operacoes", "Operações", "Operações atrasadas", NotificationManager.IMPORTANCE_DEFAULT),
         Canal("financeiro", "Financeiro", "Contas vencidas e a vencer", NotificationManager.IMPORTANCE_DEFAULT),
         Canal("compras", "Compras", "Pedidos de compra aguardando aprovação", NotificationManager.IMPORTANCE_DEFAULT),
+        Canal("lavoura", "Lavoura", "Queda de vigor do talhão (satélite)", NotificationManager.IMPORTANCE_DEFAULT),
         Canal("edy", "Edy (IA)", "Resumo da manhã e avisos que cruzam tempo, aplicações, operações e máquinas", NotificationManager.IMPORTANCE_DEFAULT)
     )
 

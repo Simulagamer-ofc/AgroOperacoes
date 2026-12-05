@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta15` — **Rastro com a tela desligada, PDF do roteiro, aviso de queda de vigor e zonas do talhão.**
+- **Rastro com a tela desligada (app Android):** ao gravar o rastro, o próprio Android grava o GPS num serviço com aviso fixo na barra ("Rastro: Pulverização — Talhão 07"), mesmo com a tela desligada ou o app fechado. Ao abrir o app, os pontos entram na operação; se o Android fechou o app no meio, ele continua de onde parou. No navegador continua precisando do app aberto.
+- **PDF do roteiro:** botões PDF e Enviar PDF na tela do roteiro. Monitoramento: média, pontos, nível de ação, mapa da infestação (pontos coloridos com o valor, norte e escala, com a foto da fazenda guardada no fundo quando houver) e a tabela dos pontos com hora e se foi lançado no ponto (GPS até 30 m). Grade de solo: mapa e tabela das etiquetas com as coordenadas.
+- **Aviso de queda de vigor:** o app guarda o vigor (NDVI do satélite) de cada talhão a cada imagem nova. Se cair 0,08 ou mais (e pelo menos 12%) de uma imagem para a outra, sem colheita, dessecação ou roçada no meio, chega o alerta "Vigor caiu no Talhão X" (nova área Lavoura nos alertas), que abre as zonas.
+- **Zonas do talhão** (Talhão → Vigor da lavoura → Zonas e parte mais fraca): o vigor do talhão em grade de 10 m dividido em três partes iguais em área (baixo, médio e alto), com a área e o NDVI de cada uma, o último monitoramento com roteiro (média por zona) e a grade de solo (etiquetas por zona) por cima, a parte mais fraca marcada e "🧭 Ir até a parte mais fraca". Fica guardado para abrir sem internet. Ajuda a decidir onde olhar e coletar; a recomendação de manejo é do agrônomo.
+- Função `satelite`: nova ação `grade` (NDVI do talhão em grade de 10 m, imagem limpa mais recente até 60 dias).
+
 `1.2.29-beta14` — **Mapa sem internet.**
 - **🛰 Guardar mapa da fazenda** (Talhões → Mapa): no Wi-Fi, baixa a foto de satélite em cor natural da fazenda (todos os talhões com 300 m de folga) e guarda no celular. Sem sinal, ela aparece sozinha no lugar do satélite, com os contornos, os pontos, o GPS e os roteiros por cima. "Atualizar" baixa a imagem mais recente.
 - A imagem é do **Sentinel-2** (Copernicus, 10 m, a data mais recente sem nuvem sobre a fazenda nos últimos 120 dias): uso livre, inclusive comercial, com o crédito "Contains modified Copernicus Sentinel data" no mapa. A imagem da Esri (o satélite com internet) não pode ser guardada para uso offline fora dos aplicativos da Esri, por isso fica só para quando há sinal.

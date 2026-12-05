@@ -186,6 +186,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Rastro da operação com a tela desligada (RastroServico): iniciar, parar, pontos novos e situação. */
+        @JavascriptInterface
+        fun rastroIniciar(titulo: String): Boolean { RastroServico.limpar(applicationContext); return RastroServico.iniciar(applicationContext, titulo) }
+
+        @JavascriptInterface
+        fun rastroContinuar(titulo: String): Boolean = RastroServico.ativo || RastroServico.iniciar(applicationContext, titulo)
+
+        @JavascriptInterface
+        fun rastroParar() { RastroServico.parar(applicationContext) }
+
+        @JavascriptInterface
+        fun rastroPontos(desde: Int): String = RastroServico.pontos(applicationContext, desde)
+
+        @JavascriptInterface
+        fun rastroAtivo(): Boolean = RastroServico.ativo
+
         /** Alertas da fazenda: agenda a lista calculada pela página (substitui o agendamento anterior). */
         @JavascriptInterface
         fun agendarAlertas(json: String) { Alertas.agendar(applicationContext, json) }
