@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {caixa, escolherImagem, ITEM_OK, lerItens, lerTalhoes, poligono} from './nucleo.ts';
+import {caixa, caixaFoto, tamanhoFoto, escolherImagem, ITEM_OK, lerItens, lerTalhoes, poligono} from './nucleo.ts';
 
 Deno.test('talhões: aceita só contornos válidos', () => {
   const ts = lerTalhoes({talhoes: [
@@ -47,4 +47,16 @@ Deno.test('Landsat 8/9 e Sentinel-2: coleção pelo nome; candidatas cobrem a fa
   // a de 64% entra (a fazenda pode estar limpa); 97,8% e Landsat 75% ficam fora; a que não cobre a fazenda também
   assert.deepEqual(c.map(i => i.id.slice(0, 19)), ['S2B_MSIL2A_20261122', 'LC09_L2SP_222080_20']);
   assert.deepEqual(c.map(i => i.col), ['s2', 'ls']);
+});
+
+Deno.test('mapa sem internet: caixa válida e tamanho da foto a 10 m', () => {
+  const q = (o: number, s: number, l: number, n: number) => new URLSearchParams({o: String(o), s: String(s), l: String(l), n: String(n)});
+  assert.deepEqual(caixaFoto(q(-52.42, -28.33, -52.36, -28.28)), [-52.42, -28.33, -52.36, -28.28]);
+  assert.equal(caixaFoto(q(-52.36, -28.33, -52.42, -28.28)), null); // oeste depois do leste
+  assert.equal(caixaFoto(q(-53, -29, -52, -28)), null); // mais de 40 km
+  assert.equal(caixaFoto(new URLSearchParams({o: 'x'})), null);
+  const [w, h] = tamanhoFoto([-52.42, -28.33, -52.36, -28.28]);
+  assert.ok(Math.abs(w - 588) <= 2 && Math.abs(h - 557) <= 2, `${w}x${h}`); // ~5,9 km × 5,6 km
+  const [w2, h2] = tamanhoFoto([-52.6, -28.5, -52.3, -28.2]); // ~29 × 33 km → limitado a 2400
+  assert.ok(Math.max(w2, h2) === 2400 && w2 < 2400);
 });
