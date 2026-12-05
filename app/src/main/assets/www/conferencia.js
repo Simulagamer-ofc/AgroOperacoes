@@ -25,7 +25,7 @@ function confPosicao(timeout = 15000) {
         e => ok({erro: e.code === 1 ? 'Localização negada no aparelho' : 'Sem sinal de GPS', codigo: e.code, em}), opc);
     } catch { ok({erro: 'GPS indisponível', em}); }
   });
-  return ler({enableHighAccuracy: true, timeout, maximumAge: 0}).then(g => g.erro && g.codigo !== 1 ? ler({enableHighAccuracy: false, timeout: 4000, maximumAge: 120000}).then(g2 => g2.erro ? g : {...g2, aproximada: true}) : g)
+  return ler({enableHighAccuracy: true, timeout: navigator.onLine === false ? Math.max(timeout, 60000) : timeout, maximumAge: 0}) // sem internet o GPS demora mais a achar os satélites.then(g => g.erro && g.codigo !== 1 ? ler({enableHighAccuracy: false, timeout: 4000, maximumAge: 120000}).then(g2 => g2.erro ? g : {...g2, aproximada: true}) : g)
     .then(g => { delete g.codigo; return g; });
 }
 // Distância em metros (aproximação plana, ótima para distâncias de fazenda)

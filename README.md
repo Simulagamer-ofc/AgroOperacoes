@@ -4,6 +4,15 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta12` — **GPS no campo sem internet: Onde estou, Marcar ponto e Ir até.**
+- **📍 Onde estou** no mapa dos talhões (e no desenhar no satélite): o ponto azul acompanha você, com o círculo da precisão, e o quadro acima do mapa diz em qual talhão você está ("Você está no Talhão 07 (Soja) • precisão 4 m") ou a distância até o mais perto. Toque de novo em "Parar localização" (ou saia do mapa) para desligar o GPS.
+- Usa só os satélites do celular: funciona sem internet. Sem internet a primeira leitura pode levar 1 a 2 min em área aberta; o app avisa e continua procurando.
+- Sem internet a imagem de satélite não carrega, mas os contornos dos talhões e o GPS aparecem (o aviso diz isso e não cobre mais o + e −).
+- Conferência das operações: sem internet o GPS espera até 1 min pelos satélites antes de usar a posição aproximada.
+- **📌 Marcar ponto:** no lugar do problema, marca com o GPS o que é (foco de praga, doença, erva daninha, falha de plantio, pedra/toco, erosão, área alagada, cerca/porteira ou outro), com observação e fotos. O talhão vem sozinho pela posição. Funciona sem internet: fica no celular e sincroniza depois. Os pontos aparecem no mapa (ícone de cada tipo) e na lista "Pontos marcados" embaixo do mapa, com a distância de onde você está; "✓ Resolvido" tira do mapa e guarda em Resolvidos.
+- **🧭 Ir até:** um ponto marcado, um talhão ou a sede. Seta grande, distância e direção ("177 m ao nordeste"), linha no mapa até o alvo e "Você chegou" ao chegar. Com bússola no celular, a seta gira com você; sem bússola, aponta com o norte para cima. Tudo sem internet.
+- O mapa não passa mais por cima do cabeçalho nem das janelas abertas.
+
 `1.2.29-beta11` — **Menu ⋮ não fica mais tapado.**
 - Os menus ⋮ e ⋯ (talhões, máquinas, operações e os outros) perto do fim da tela abrem para cima, sem ficar atrás da barra de baixo, do Edy ou do botão +. Se não couber nem acima, a tela rola até o menu aparecer inteiro.
 

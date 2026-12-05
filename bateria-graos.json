@@ -741,7 +741,7 @@
    "mod": "Volume",
    "desc": "Desempenho: lançar as 140 cargas pelo formulário no navegador",
    "esperado": "menos de 1 s por carga",
-   "obtido": "0,07 s por carga (9,3 s no total)",
+   "obtido": "0,07 s por carga (9,4 s no total)",
    "ok": true
   },
   {
@@ -884,8 +884,8 @@
    "id": "CAR-08",
    "mod": "Chegou carga",
    "desc": "Uma colheita acontecendo: já vem escolhida, com o caminhão dela (placa e tara do cadastro) escondidos; preenchendo só o peso e a amostra, o romaneio fecha com a tara cadastrada",
-   "esperado": "op:mxab67qlitkhb • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
-   "obtido": "op:mxab67qlitkhb • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "esperado": "op:mxabtqnjvtuk2 • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
+   "obtido": "op:mxabtqnjvtuk2 • IXY-4E21 • 15350 • soja • escondidos • romaneio 33.570 kg do Talhão 01 — Coxilha",
    "ok": true
   },
   {
@@ -968,6 +968,6 @@
    }
   ]
  },
- "versao": "v1.2.29-beta11",
+ "versao": "v1.2.29-beta12",
  "errosJs": []
 }
