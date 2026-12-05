@@ -37,9 +37,58 @@ function tmNovoMapa(el, opcoes = {}) {
   tm = {mapa, semImagem: 0};
   if (tmRetomar) setTimeout(() => { if (tm.mapa !== mapa || !tmRetomar || !document.body.contains(el)) return; const r = tmRetomar; tmRetomar = null; tm.ultima = r.ultima; tmSeguir(mapa, false); if (r.alvo && typeof ptIniciarNav === 'function') ptIniciarNav(mapa, r.alvo); }, 0);
   const sat = tmCamadaSatelite(L).addTo(mapa);
-  sat.on('tileerror', () => { if (++tm.semImagem === 4) { const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = false; } });
-  sat.on('tileload', () => { tm.semImagem = 0; const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = true; });
+  sat.on('tileerror', () => { if (++tm.semImagem === 4) { const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = false; tmMapaGuardado(mapa, true, av); } });
+  sat.on('tileload', () => { if (tm.semImagem >= 4) tmMapaGuardado(mapa, false); tm.semImagem = 0; const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = true; });
+  if (navigator.onLine === false) setTimeout(() => { if (tm.mapa === mapa) { const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = false; tmMapaGuardado(mapa, true, av); } }, 0);
   return mapa;
+}
+
+// ---------- Mapa sem internet: foto de satélite da fazenda guardada no celular ----------
+// Sentinel-2 (Copernicus, 10 m): uso livre, inclusive comercial, com o crédito. A imagem da Esri não pode ser guardada
+// para uso offline fora dos aplicativos da Esri, por isso o mapa sem internet usa a do Sentinel.
+const TM_OFF_CHAVE = 'agro-mapa-offline', TM_OFF_CACHE = 'mapa-offline', TM_OFF_ARQ = 'mapa-offline/fazenda.jpg';
+let tmOffUrl = null;
+const tmOffInfo = () => { try { return JSON.parse(safeStorage.get(TM_OFF_CHAVE) || 'null'); } catch { return null; } };
+/** Caixa da fazenda [oeste, sul, leste, norte]: todos os contornos com 300 m de folga (sem contorno, 1,5 km em volta da sede). */
+function tmCaixaFazenda() {
+  const pts = db.fields.flatMap(f => f.contorno?.pontos?.length > 2 ? f.contorno.pontos : []), l = typeof localDaFazenda === 'function' ? localDaFazenda() : null;
+  if (!pts.length && !l) return null;
+  const la = pts.length ? pts.map(p => p[0]) : [l.lat], lo = pts.length ? pts.map(p => p[1]) : [l.lon], m = pts.length ? 300 : 1500;
+  const dLa = m / 111320, dLo = m / (111320 * Math.cos(la[0] * Math.PI / 180)), r = v => Math.round(v * 1e6) / 1e6;
+  return [r(Math.min(...lo) - dLo), r(Math.min(...la) - dLa), r(Math.max(...lo) + dLo), r(Math.max(...la) + dLa)];
+}
+async function tmGuardarMapa() {
+  if (navigator.onLine === false) { showToast('Para guardar o mapa precisa de internet (faça em casa ou na sede, no Wi-Fi)', true); return; }
+  const cx = tmCaixaFazenda(); if (!cx) { showToast('Desenhe os talhões (ou marque a sede) antes de guardar o mapa', true); return; }
+  if (!globalThis.caches) { showToast('Este aparelho não deixa guardar o mapa', true); return; }
+  showToast('Baixando a imagem de satélite da fazenda… pode levar até 1 minuto.');
+  try {
+    const r = await fetch(`${NUVEM.url}/functions/v1/satelite?acao=foto&o=${cx[0]}&s=${cx[1]}&l=${cx[2]}&n=${cx[3]}`, {headers: {apikey: NUVEM.chave}});
+    if (!r.ok) { const j = await r.json().catch(() => ({})); showToast(j.erro || 'Não deu para baixar a imagem agora. Tente de novo.', true); return; }
+    const blob = await r.blob(), cache = await caches.open(TM_OFF_CACHE);
+    await cache.put(TM_OFF_ARQ, new Response(blob, {headers: {'Content-Type': 'image/jpeg'}}));
+    if (tmOffUrl) { URL.revokeObjectURL(tmOffUrl); tmOffUrl = null; }
+    const data = r.headers.get('X-Data') || today();
+    safeStorage.set(TM_OFF_CHAVE, JSON.stringify({caixa: cx, data, em: today(), kb: Math.round(blob.size / 1024)}));
+    showToast(`Mapa da fazenda guardado (imagem de ${fmtDate(data)}). Sem internet, ele aparece no lugar do satélite.`);
+    render();
+  } catch { showToast('Não deu para baixar a imagem agora. Tente de novo.', true); }
+}
+async function tmMapaGuardado(mapa, liga, av) {
+  if (!liga) { try { tm.offCamada?.remove(); } catch { /* mapa fechado */ } tm.offCamada = null; return; }
+  const info = tmOffInfo(); if (!info || tm.offCamada || !globalThis.caches) return;
+  try {
+    if (!tmOffUrl) { const r = await (await caches.open(TM_OFF_CACHE)).match(TM_OFF_ARQ); if (!r) return; tmOffUrl = URL.createObjectURL(await r.blob()); }
+    if (tm.mapa !== mapa) return;
+    if (!mapa.getPane('offline')) mapa.createPane('offline').style.zIndex = 250; // acima do satélite (que falhou), abaixo dos contornos
+    const [o, s, l, n] = info.caixa;
+    tm.offCamada = window.L.imageOverlay(tmOffUrl, [[s, o], [n, l]], {pane: 'offline', interactive: false, attribution: `Contains modified Copernicus Sentinel data ${String(info.data).slice(0, 4)}`}).addTo(mapa);
+    if (av) av.textContent = `Sem internet: mostrando o mapa guardado da fazenda (Sentinel-2, 10 m, de ${fmtDate(info.data)}). Os contornos e o GPS funcionam.`;
+  } catch { /* sem a imagem guardada */ }
+}
+function tmOffSecao() {
+  const info = tmOffInfo();
+  return `<section class="card panel tm-off"><div><b>🛰 Mapa sem internet</b><small>${info ? `Imagem da fazenda guardada no celular: ${fmtDate(info.data)} (Sentinel-2, 10 m), ${num(info.kb)} KB. Aparece sozinha quando não há sinal.` : 'Guarde a imagem de satélite da fazenda no celular (no Wi-Fi) para ver o mapa no campo sem sinal.'}</small></div>${btn(info ? 'Atualizar' : 'Guardar mapa da fazenda', 'tm-off-guardar', '', info ? 'secondary' : 'primary')}</section>`;
 }
 const tmAvisoSemImagem = '<div class="tm-aviso" hidden>Sem internet: a imagem de satélite não carregou. Os contornos e o GPS (📍 Onde estou) funcionam mesmo assim.</div>';
 // Onde abrir: contornos, local da sede, ou o Brasil
@@ -113,7 +162,7 @@ VIEWS.mapatalhoes = () => {
   const haMapa = com.reduce((s, f) => s + Number(f.contorno.areaHa || 0), 0);
   const legenda = tmCulturas().map(c => `<span class="tm-leg"><i style="background:${tmCorCultura(c === 'Sem cultura' ? '' : c)}"></i>${esc(c)}</span>`).join('');
   return head('Talhões', `${com.length} de ${fs.length} no mapa • ${um1(haMapa)} ha medidos`, (g ? btn('Importar contornos', 'nav', 'importartalhoes', 'secondary') : '') + btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary') + btn('📌 Marcar ponto', 'pt-marcar', '', 'secondary') + (g ? btn('+ Novo talhão', 'fd-new') : '')) +
-    `<section class="card tm-caixa"><div class="tm-mapa" id="tmMapa" aria-label="Mapa de satélite dos talhões"></div>${tmAvisoSemImagem}${legenda ? `<div class="tm-legenda">${legenda}</div>` : ''}</section>` + (typeof ptSecao === 'function' ? ptSecao() : '') + (typeof rtSecao === 'function' ? rtSecao() : '') +
+    `<section class="card tm-caixa"><div class="tm-mapa" id="tmMapa" aria-label="Mapa de satélite dos talhões"></div>${tmAvisoSemImagem}${legenda ? `<div class="tm-legenda">${legenda}</div>` : ''}</section>` + tmOffSecao() + (typeof ptSecao === 'function' ? ptSecao() : '') + (typeof rtSecao === 'function' ? rtSecao() : '') +
     (sem.length ? `<div class="section-title"><h3>Sem contorno (${sem.length})</h3></div><section class="card list">${sem.map(f => `<div class="list-row"><div><strong>${esc(f.name)}</strong><small>${num(f.area)} ha no cadastro${f.crop ? ' • ' + esc(f.crop) : ''}</small></div><div class="row-actions">${g ? mini('🛰 Desenhar no satélite', 'nav', 'desenhar/' + f.id) + mini('⌖ Caminhar (GPS)', 'nav', 'contorno/' + f.id) : ''}</div></div>`).join('')}</section>` : '') +
     (fs.length ? '' : `<section class="card">${empty('Nenhum talhão cadastrado', 'Cadastre os talhões, desenhe no satélite ou importe de um arquivo (Google Earth, monitor da máquina, CAR).', g ? {act: 'nav', id: 'importartalhoes', label: 'Importar contornos'} : null)}</section>`);
 };
@@ -260,6 +309,7 @@ function tmdOpcao() {
 Object.assign(ACTIONS, {
   'tmd-auto': () => { if (!tmd) return; tmd.auto = !tmd.auto; tmd.msg = ''; tmd.opcoes = null; tmdRedesenhar(true); if (tmd.auto) showToast('Toque no meio do talhão'); },
   'tmd-op': passo => { if (!tmd?.opcoes) return; tmd.op = Math.min(Math.max(0, tmd.op + Number(passo)), tmd.opcoes.length - 1); tmdOpcao(); },
+  'tm-off-guardar': () => tmGuardarMapa(),
   'tm-eu': () => { tmRetomar = null; if (tm.watch != null && typeof rs !== 'undefined' && rs) rsParar(); if (tm.mapa) tmSeguir(tm.mapa); },
   'tmd-desfazer': () => { if (!tmd) return; if (tmd.hist?.length) tmd.pontos = tmd.hist.pop(); else tmd.pontos.pop(); tmdRedesenhar(); },
   'tmd-limpar': () => confirmDialog('Apagar os pontos desenhados?', () => { tmdGuardar(); tmd.pontos = []; tmd.opcoes = null; tmd.msg = ''; setTimeout(tmdRedesenhar, 0); }, 'Limpar'),

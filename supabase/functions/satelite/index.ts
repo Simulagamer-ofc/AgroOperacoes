@@ -2,11 +2,13 @@
 // acao=ndvi (POST {talhoes:[{id, pontos:[[lat,lon],...]}]}): a imagem mais recente com a fazenda limpa (Sentinel-2 ou Landsat 8/9)
 //   e o NDVI médio de cada talhão. A nuvem é medida sobre a fazenda, não na cena inteira.
 // acao=tile (GET item, z, x, y): mosaico colorido do NDVI para o mapa do app.
+// acao=foto (GET o, s, l, n): foto de satélite em cor natural da fazenda (Sentinel-2, 10 m, a data mais recente limpa)
+//   para guardar no celular e usar o mapa sem internet. Copernicus: uso livre, inclusive comercial, com o crédito.
 // acao=desenhar (GET lat, lon): contorno do talhão tocado, desenhado pelo NDVI de até 3 datas limpas (Sentinel-2, 10 m)
 //   num quadro de 2,4 km em volta do toque.
 // Imagens do catálogo aberto do Planetary Computer; não precisa de chave. Só a chave pública do app entra.
 import {camadaDoPng, contornoDaMascara, lerPng, opcoesDoToque, rascunho, type Segmento, simplificarAnel} from './desenho.ts';
-import {caixa, caixaDoPonto, candidatas, datasEspacadas, COLECAO, colecaoDe, DETALHE, type Item, LIMPA, lerItens, lerTalhoes, NDVI_DE, NUVEM_DE, poligono, type Talhao} from './nucleo.ts';
+import {caixa, caixaDoPonto, caixaFoto, candidatas, tamanhoFoto, datasEspacadas, COLECAO, colecaoDe, DETALHE, type Item, LIMPA, lerItens, lerTalhoes, NDVI_DE, NUVEM_DE, poligono, type Talhao} from './nucleo.ts';
 
 const CHAVE_APP = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK'; // chave pública do app (mesma do nuvem.js)
 const PC = 'https://planetarycomputer.microsoft.com';
@@ -101,6 +103,27 @@ async function desenhar(q: URLSearchParams) {
     ...(debug ? {diag, rascunho: rascunho(camadas[camadas.length - 1], opcoes[p].mascara, TAM, TAM)} : {})}, 200, {'Cache-Control': 'private, max-age=3600'});
 }
 
+async function foto(q: URLSearchParams) {
+  const area = caixaFoto(q); if (!area) return json({erro: 'informe a caixa da fazenda (o, s, l, n), até 40 km de lado'}, 400);
+  const [o, s, l, n] = area, quadro = {type: 'Polygon', coordinates: [[[o, s], [l, s], [l, n], [o, n], [o, s]]]}, [w, h] = tamanhoFoto(area);
+  // A data mais recente com a fazenda limpa (até 3% de nuvem ou sombra sobre ela) nos últimos 120 dias
+  const chave = 'f:' + area.join(','), c = cache.get(chave);
+  let it = c && Date.now() - c.em < VALIDADE ? c.r as Item | null : undefined;
+  if (it === undefined) {
+    it = null; const ate = new Date(), desde = new Date(ate.getTime() - 120 * 86400000);
+    for (const i of candidatas(await buscar('s2', area, desde, ate), area, 15)) {
+      try { const st = await stats(i, NUVEM_DE.s2, quadro, 30000); if (st && (st.count || 0) > 0 && (st.mean ?? 1) <= 0.03) { it = i; break; } } catch { /* próxima */ }
+    }
+    cache.set(chave, {em: Date.now(), r: it});
+  }
+  if (!it) return json({erro: 'Sem imagem limpa da fazenda nos últimos meses (nuvens). Tente de novo mais tarde.'}, 404);
+  const url = `${PC}/api/data/v1/item/bbox/${o},${s},${l},${n}/${w}x${h}.jpg?${new URLSearchParams({collection: COLECAO.s2, item: it.id, assets: 'visual'})}`;
+  const r = await pedir(url, {}, 60000);
+  if (!r.ok) return json({erro: 'imagem indisponível agora'}, 502);
+  return new Response(await r.arrayBuffer(), {headers: {...CORS, 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400',
+    'X-Data': it.data.slice(0, 10), 'X-Caixa': area.join(','), 'Access-Control-Expose-Headers': 'X-Data, X-Caixa'}});
+}
+
 async function mosaico(q: URLSearchParams) {
   const item = q.get('item') || '', col = colecaoDe(item), z = Number(q.get('z')), x = Number(q.get('x')), y = Number(q.get('y'));
   if (!col || ![z, x, y].every(Number.isInteger) || z < 8 || z > 18 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return json({erro: 'pedido inválido'}, 400);
@@ -117,6 +140,7 @@ Deno.serve(async req => {
   try {
     if (q.get('acao') === 'tile' && req.method === 'GET') return await mosaico(q);
     if (q.get('acao') === 'desenhar' && req.method === 'GET') return await desenhar(q);
+    if (q.get('acao') === 'foto' && req.method === 'GET') return await foto(q);
     if (q.get('acao') === 'ndvi' && req.method === 'POST') {
       const ts = lerTalhoes(await req.json().catch(() => null));
       if (!ts.length) return json({erro: 'envie os talhões com o contorno'}, 400);

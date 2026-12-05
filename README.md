@@ -4,6 +4,11 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta14` — **Mapa sem internet.**
+- **🛰 Guardar mapa da fazenda** (Talhões → Mapa): no Wi-Fi, baixa a foto de satélite em cor natural da fazenda (todos os talhões com 300 m de folga) e guarda no celular. Sem sinal, ela aparece sozinha no lugar do satélite, com os contornos, os pontos, o GPS e os roteiros por cima. "Atualizar" baixa a imagem mais recente.
+- A imagem é do **Sentinel-2** (Copernicus, 10 m, a data mais recente sem nuvem sobre a fazenda nos últimos 120 dias): uso livre, inclusive comercial, com o crédito "Contains modified Copernicus Sentinel data" no mapa. A imagem da Esri (o satélite com internet) não pode ser guardada para uso offline fora dos aplicativos da Esri, por isso fica só para quando há sinal.
+- Função `satelite`: nova ação `foto` (caixa até 40 km de lado, até 2400 pontos no lado maior).
+
 `1.2.29-beta13` — **Roteiros no campo, rastro da operação e aviso ao chegar no talhão (GPS, sem internet).**
 - **🐛 Monitoramento com roteiro** (Talhões → Mapa → Roteiros e rastro, ou Pragas e doenças → Roteiro no campo): o app sorteia os pontos dentro do talhão (1 a cada 10 ha, mínimo 5, em zigue-zague), leva você de ponto em ponto (seta e distância, avisa e vibra ao chegar) e em cada um você lança o que achou. Ao concluir vira o monitoramento do talhão (média dos pontos) e sai o **mapa da infestação**: cada ponto verde, amarelo ou vermelho pelo nível de ação.
 - **🧪 Amostra de solo em grade:** a grade de pontos no talhão (1 a cada 5 ha), numerada para o saco (T07-A01, A02…), guia até cada um e marca o que foi coletado. Na análise de solo, "Ponto da grade" liga o laudo ao ponto.

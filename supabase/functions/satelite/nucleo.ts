@@ -90,3 +90,18 @@ export function datasEspacadas<T extends {data: string}>(limpas: T[], max = 3, d
   }
   return out;
 }
+
+/** Mapa sem internet: caixa [oeste, sul, leste, norte] válida (Brasil e vizinhos, até 40 km de lado). */
+export function caixaFoto(q: URLSearchParams): [number, number, number, number] | null {
+  const v = ['o', 's', 'l', 'n'].map(k => Number(q.get(k)));
+  if (!v.every(Number.isFinite)) return null;
+  const [o, s, l, n] = v;
+  if (o >= l || s >= n || s < -40 || n > 10 || o < -80 || l > -30) return null;
+  const lado = Math.max((n - s) * 111320, (l - o) * 111320 * Math.cos((s + n) / 2 * Math.PI / 180));
+  return lado <= 40000 ? [o, s, l, n] : null;
+}
+/** Tamanho da foto em pontos: 10 m por ponto (resolução do Sentinel-2), no máximo 2400 no lado maior. */
+export function tamanhoFoto([o, s, l, n]: number[]): [number, number] {
+  const w = (l - o) * 111320 * Math.cos((s + n) / 2 * Math.PI / 180) / 10, h = (n - s) * 111320 / 10, k = Math.min(1, 2400 / Math.max(w, h));
+  return [Math.max(64, Math.round(w * k)), Math.max(64, Math.round(h * k))];
+}
