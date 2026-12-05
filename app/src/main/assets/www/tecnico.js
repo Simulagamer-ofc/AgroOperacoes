@@ -290,6 +290,7 @@ function analiseSoloForm(a = {}, fieldId = '') {
     values: {date: today(), fieldId, sistema: ult?.sistema || 'consolidado', prnt: ult?.prnt || 80, cultura: '', cultivo: '1', expectativa: '', precedente: 'Soja', ...a},
     fields: [{k: 'fieldId', label: 'Talhão', type: 'select', required: true, full: true, options: typeof fieldOptions === 'function' ? fieldOptions : () => db.fields.map(f => ({value: f.id, label: f.name}))},
       {k: 'date', label: 'Data da coleta', type: 'date', required: true}, {k: 'laboratorio', label: 'Laboratório', mais: true},
+      ...((db.roteiros || []).some(r => r.tipo === 'solo') ? [{k: 'pontoAmostra', label: 'Ponto da grade (amostra)', type: 'select', mais: true, full: true, hint: 'Da amostra de solo em grade (Talhões → Mapa → Roteiros)', options: [{value: '', label: 'Amostra composta do talhão'}, ...(db.roteiros || []).filter(r => r.tipo === 'solo').flatMap(r => r.pontos.filter(p => p.feito).map(p => ({value: `${r.id}|${p.n}`, label: `${rtEtiqueta(r, p)} — ${fieldName(r.fieldId)} (${fmtDate(r.date)})`})))]}] : []),
       {k: 'sistema', label: 'Sistema', type: 'select', full: true, options: TEC_SISTEMAS.map(([value, label]) => ({value, label}))},
       {k: 'phAgua', label: 'pH em água', type: 'number', min: 3, max: 9, step: 0.1, required: true}, {k: 'smp', label: 'Índice SMP', type: 'number', min: 4, max: 7.5, step: 0.1},
       {k: 'argila', label: 'Argila (%)', type: 'number', min: 0, max: 100}, {k: 'mo', label: 'Matéria orgânica (%)', type: 'number', min: 0, max: 20, step: 0.1},
