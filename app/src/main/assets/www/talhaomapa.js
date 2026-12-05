@@ -28,6 +28,7 @@ const tmCorCultura = c => typeof corCultura === 'function' ? ((c || '').trim() ?
 
 let tm = {mapa: null, semImagem: 0};
 function tmNovoMapa(el, opcoes = {}) {
+  tmPararSeguir();
   if (tm.mapa) { try { tm.mapa.remove(); } catch { /* já removido com a tela */ } }
   const L = window.L, mapa = L.map(el, {doubleClickZoom: false, zoomControl: true, attributionControl: true, ...opcoes});
   tm = {mapa, semImagem: 0};
@@ -36,7 +37,7 @@ function tmNovoMapa(el, opcoes = {}) {
   sat.on('tileload', () => { tm.semImagem = 0; const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = true; });
   return mapa;
 }
-const tmAvisoSemImagem = '<div class="tm-aviso" hidden>Sem internet: a imagem de satélite não carregou. Os contornos aparecem mesmo assim.</div>';
+const tmAvisoSemImagem = '<div class="tm-aviso" hidden>Sem internet: a imagem de satélite não carregou. Os contornos e o GPS (📍 Onde estou) funcionam mesmo assim.</div>';
 // Onde abrir: contornos, local da sede, ou o Brasil
 function tmEnquadrar(mapa, grupos) {
   const L = window.L, b = L.latLngBounds([]);
@@ -45,16 +46,55 @@ function tmEnquadrar(mapa, grupos) {
   else if (typeof localDaFazenda === 'function' && localDaFazenda()) { const l = localDaFazenda(); mapa.setView([l.lat, l.lon], 15); }
   else mapa.setView([-15.8, -52], 4);
 }
+// GPS do celular: vem dos satélites, funciona sem internet (sem internet a primeira leitura pode demorar 1 a 2 min em área aberta)
+const TM_GPS = {enableHighAccuracy: true, maximumAge: 5000, timeout: 120000};
 function tmMinhaPosicao(mapa, zoom = 17) {
   if (!navigator.geolocation) { showToast('Este aparelho não oferece localização'); return; }
-  showToast('Lendo o GPS…');
+  showToast(navigator.onLine === false ? 'Procurando satélites… sem internet pode levar 1 a 2 min em área aberta.' : 'Lendo o GPS…');
   navigator.geolocation.getCurrentPosition(p => {
     const ll = [p.coords.latitude, p.coords.longitude];
     if (tm.posicao) tm.posicao.remove();
     tm.posicao = window.L.circleMarker(ll, {radius: 8, color: '#fff', weight: 3, fillColor: '#2f80ed', fillOpacity: 1}).addTo(mapa);
     mapa.setView(ll, Math.max(mapa.getZoom(), zoom));
-  }, () => showToast('GPS sem sinal ou sem permissão'), {enableHighAccuracy: true, timeout: 20000, maximumAge: 30000});
+  }, e => showToast(e.code === 1 ? 'Localização negada: libere nos ajustes do celular' : 'GPS sem sinal: vá para uma área aberta e tente de novo', true), {...TM_GPS, maximumAge: 30000});
 }
+// Onde estou: ponto azul que acompanha, círculo da precisão e em qual talhão você está
+function tmOndeEstou(lat, lon, prec) {
+  const com = db.fields.filter(f => f.contorno?.pontos?.length > 2), dentro = com.find(f => confDentro(lat, lon, f.contorno.pontos));
+  const pr = ` • precisão ${prec} m${navigator.onLine === false ? ' • sem internet' : ''}`;
+  if (dentro) return `📍 Você está no <b>${esc(dentro.name)}</b>${dentro.crop ? ' (' + esc(dentro.crop) + ')' : ''}${pr}`;
+  const perto = com.map(f => ({f, d: confDistContorno(lat, lon, f.contorno.pontos)})).sort((a, b) => a.d - b.d)[0];
+  return perto ? `📍 Fora dos talhões • ${perto.d >= 1000 ? (perto.d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(perto.d) + ' m'} do <b>${esc(perto.f.name)}</b>${pr}` : `📍 Você está aqui${pr}`;
+}
+function tmPararSeguir() {
+  if (tm.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(tm.watch);
+  tm.watch = null; ['posicao', 'precisao'].forEach(k => { try { tm[k]?.remove(); } catch { /* mapa fechado */ } tm[k] = null; });
+  document.querySelector('.tm-gps')?.remove();
+  document.querySelectorAll('[data-act="tm-eu"]').forEach(b => { b.textContent = '📍 Onde estou'; });
+}
+function tmSeguir(mapa) {
+  if (tm.watch != null) { tmPararSeguir(); return; }
+  if (!navigator.geolocation) { showToast('Este aparelho não oferece localização'); return; }
+  const L = window.L, caixa = mapa.getContainer().parentElement, chip = document.createElement('div');
+  chip.className = 'tm-gps'; chip.innerHTML = `🛰 Procurando satélites…${navigator.onLine === false ? ' Sem internet pode levar 1 a 2 min: fique em área aberta.' : ''}`;
+  caixa.before(chip); // acima do mapa: sempre à vista (embaixo ficaria atrás da barra e do botão +)
+  document.querySelectorAll('[data-act="tm-eu"]').forEach(b => { b.textContent = '■ Parar localização'; });
+  let primeira = true;
+  tm.watch = navigator.geolocation.watchPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude], prec = Math.max(1, Math.round(p.coords.accuracy || 0));
+    if (!tm.posicao) {
+      tm.precisao = L.circle(ll, {radius: prec, color: '#2f80ed', weight: 1, fillColor: '#2f80ed', fillOpacity: .12, interactive: false}).addTo(mapa);
+      tm.posicao = L.circleMarker(ll, {radius: 8, color: '#fff', weight: 3, fillColor: '#2f80ed', fillOpacity: 1, interactive: false}).addTo(mapa);
+    } else { tm.posicao.setLatLng(ll); tm.precisao.setLatLng(ll).setRadius(prec); }
+    if (primeira) { mapa.setView(ll, Math.max(mapa.getZoom(), 17)); primeira = false; }
+    chip.innerHTML = tmOndeEstou(ll[0], ll[1], prec);
+  }, e => {
+    if (e.code === 1) { tmPararSeguir(); showToast('Localização negada: libere nos ajustes do celular', true); return; }
+    chip.innerHTML = '🛰 Ainda sem sinal de GPS: vá para uma área aberta. Continua procurando…';
+  }, TM_GPS);
+}
+// Saiu do mapa: desliga o GPS (economiza bateria)
+addEventListener('hashchange', () => { if (tm.watch != null && !/mapatalhoes|desenhar/.test(location.hash)) tmPararSeguir(); });
 
 // ---------------- Mapa da fazenda ----------------
 VIEWS.mapatalhoes = () => {
@@ -62,7 +102,7 @@ VIEWS.mapatalhoes = () => {
   const com = fs.filter(f => f.contorno?.pontos?.length > 2), sem = fs.filter(f => !(f.contorno?.pontos?.length > 2)), g = tmGestor();
   const haMapa = com.reduce((s, f) => s + Number(f.contorno.areaHa || 0), 0);
   const legenda = tmCulturas().map(c => `<span class="tm-leg"><i style="background:${tmCorCultura(c === 'Sem cultura' ? '' : c)}"></i>${esc(c)}</span>`).join('');
-  return head('Talhões', `${com.length} de ${fs.length} no mapa • ${um1(haMapa)} ha medidos`, (g ? btn('Importar contornos', 'nav', 'importartalhoes', 'secondary') : '') + btn('📍 Minha localização', 'tm-eu', '', 'secondary') + (g ? btn('+ Novo talhão', 'fd-new') : '')) +
+  return head('Talhões', `${com.length} de ${fs.length} no mapa • ${um1(haMapa)} ha medidos`, (g ? btn('Importar contornos', 'nav', 'importartalhoes', 'secondary') : '') + btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary') + (g ? btn('+ Novo talhão', 'fd-new') : '')) +
     `<section class="card tm-caixa"><div class="tm-mapa" id="tmMapa" aria-label="Mapa de satélite dos talhões"></div>${tmAvisoSemImagem}${legenda ? `<div class="tm-legenda">${legenda}</div>` : ''}</section>` +
     (sem.length ? `<div class="section-title"><h3>Sem contorno (${sem.length})</h3></div><section class="card list">${sem.map(f => `<div class="list-row"><div><strong>${esc(f.name)}</strong><small>${num(f.area)} ha no cadastro${f.crop ? ' • ' + esc(f.crop) : ''}</small></div><div class="row-actions">${g ? mini('🛰 Desenhar no satélite', 'nav', 'desenhar/' + f.id) + mini('⌖ Caminhar (GPS)', 'nav', 'contorno/' + f.id) : ''}</div></div>`).join('')}</section>` : '') +
     (fs.length ? '' : `<section class="card">${empty('Nenhum talhão cadastrado', 'Cadastre os talhões, desenhe no satélite ou importe de um arquivo (Google Earth, monitor da máquina, CAR).', g ? {act: 'nav', id: 'importartalhoes', label: 'Importar contornos'} : null)}</section>`);
@@ -94,7 +134,7 @@ function tmdPainel() {
   return `<div class="ctn-num"><div><span>Pontos</span><b>${p.length}</b></div><div><span>Área</span><b>${p.length > 2 ? um1(area) + ' ha' : '—'}</b></div><div><span>Perímetro</span><b>${p.length > 1 ? num(Math.round(per)) + ' m' : '—'}</b></div><div><span>No cadastro</span><b>${f ? num(f.area) + ' ha' : '—'}</b></div></div>
     ${tmd.auto ? '<p class="tmd-auto-dica">✨ Toque no <b>meio do talhão</b> no mapa: o MercaPlant desenha o contorno pela imagem de satélite.</p>' : tmd.msg ? `<p class="tmd-auto-msg">${tmd.msg}</p>` : ''}
     ${!tmd.auto && tmd.opcoes?.length > 1 ? `<div class="tmd-opcoes"><button class="secondary" data-act="tmd-op" data-id="1" ${tmd.op >= tmd.opcoes.length - 1 ? 'disabled' : ''}>− Menor</button><span>Opção ${tmd.op + 1} de ${tmd.opcoes.length}<small>${tmd.opcoes.map((o, i) => `<i class="${i === tmd.op ? 'on' : ''}">${um1(o.ha)} ha</i>`).join('')}</small></span><button class="secondary" data-act="tmd-op" data-id="-1" ${tmd.op <= 0 ? 'disabled' : ''}>+ Maior</button></div>` : ''}
-    <div class="btn-row">${btn(tmd.auto ? 'Cancelar desenho automático' : '✨ Toque e o MercaPlant desenha', 'tmd-auto', '', tmd.auto ? 'secondary' : 'secondary tmd-auto-btn')}${btn('📍 Minha localização', 'tm-eu', '', 'secondary')}${p.length ? btn('Desfazer', 'tmd-desfazer', '', 'secondary') + btn('Limpar', 'tmd-limpar', '', 'secondary') : ''}${p.length > 2 ? btn('Salvar contorno', 'tmd-salvar') : ''}</div>`;
+    <div class="btn-row">${btn(tmd.auto ? 'Cancelar desenho automático' : '✨ Toque e o MercaPlant desenha', 'tmd-auto', '', tmd.auto ? 'secondary' : 'secondary tmd-auto-btn')}${btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary')}${p.length ? btn('Desfazer', 'tmd-desfazer', '', 'secondary') + btn('Limpar', 'tmd-limpar', '', 'secondary') : ''}${p.length > 2 ? btn('Salvar contorno', 'tmd-salvar') : ''}</div>`;
 }
 function tmdRedesenhar(soLinha = false) {
   const L = window.L, mapa = tm.mapa; if (!mapa || !tmd) return;
@@ -208,7 +248,7 @@ function tmdOpcao() {
 Object.assign(ACTIONS, {
   'tmd-auto': () => { if (!tmd) return; tmd.auto = !tmd.auto; tmd.msg = ''; tmd.opcoes = null; tmdRedesenhar(true); if (tmd.auto) showToast('Toque no meio do talhão'); },
   'tmd-op': passo => { if (!tmd?.opcoes) return; tmd.op = Math.min(Math.max(0, tmd.op + Number(passo)), tmd.opcoes.length - 1); tmdOpcao(); },
-  'tm-eu': () => { if (tm.mapa) tmMinhaPosicao(tm.mapa); },
+  'tm-eu': () => { if (tm.mapa) tmSeguir(tm.mapa); },
   'tmd-desfazer': () => { if (!tmd) return; if (tmd.hist?.length) tmd.pontos = tmd.hist.pop(); else tmd.pontos.pop(); tmdRedesenhar(); },
   'tmd-limpar': () => confirmDialog('Apagar os pontos desenhados?', () => { tmdGuardar(); tmd.pontos = []; tmd.opcoes = null; tmd.msg = ''; setTimeout(tmdRedesenhar, 0); }, 'Limpar'),
   'tmd-salvar': () => {
