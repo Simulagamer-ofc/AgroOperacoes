@@ -2687,3 +2687,8 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .zv-zonas{display:grid;gap:10px;margin:10px 0}.zv-zona{display:flex;gap:12px;align-items:flex-start;padding:12px 14px}.zv-zona>i{flex:none;width:16px;height:16px;border-radius:4px;margin-top:3px}.zv-zona>div{display:grid;gap:2px}.zv-zona small{color:var(--muted)}
 .zv-fraco{background:none;border:0}.zv-fraco span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#14202b;color:#ffd84d;font-size:18px;border:3px solid #ffd84d;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 @media(min-width:700px){.zv-zonas{grid-template-columns:repeat(3,1fr)}}
+/* Temperatura do solo (solo-temp.js) */
+.st-graf{width:100%;max-width:420px;height:auto;margin:6px 0;display:block}.st-ref{stroke:#f2994a;stroke-dasharray:4 4;stroke-width:1.5}.st-reft{fill:#f2994a;font-size:10px}
+.st-faixa{stroke:var(--muted);stroke-width:5;stroke-linecap:round;opacity:.35}.st-linha{fill:none;stroke:var(--green);stroke-width:2.2}.st-ok{fill:var(--green)}.st-frio{fill:#4f8fe0}.st-dia{fill:var(--muted);font-size:10px}
+.st-sem{margin:6px 0}.st-sem.aviso{color:#f2994a}.st-sem.ok{color:var(--green)}
+.tec-linha.st-alerta summary b{color:#f2994a}

@@ -4,6 +4,12 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta16` — **Temperatura do solo.**
+- No talhão (bloco técnico, "Temperatura do solo") e no Clima: a temperatura do solo agora a 6 cm (perto da semente) e a 18 cm, mínima e máxima do dia e o gráfico dos próximos 7 dias com a linha dos 20 °C.
+- **Para semear:** soja pede solo de 20 a 30 °C (25 °C o ideal) e milho acima de 10 °C (faixas do Zoneamento Agrícola de Risco Climático). Com plantio programado, o app diz se o solo está bom ou frio no dia do plantio e quando deve chegar à faixa; sem plantio programado, mostra a situação para soja e milho. Avisa também quando a superfície pode passar de 45 °C (calor que prejudica raízes e nodulação).
+- **Aviso "Solo frio para semear"** (área Lavoura nos alertas): plantio de soja ou milho programado para os próximos 3 dias com o solo abaixo da faixa.
+- É estimativa da previsão do tempo para a região (Open-Meteo), não medição no talhão.
+
 `1.2.29-beta15` — **Rastro com a tela desligada, PDF do roteiro, aviso de queda de vigor e zonas do talhão.**
 - **Rastro com a tela desligada (app Android):** ao gravar o rastro, o próprio Android grava o GPS num serviço com aviso fixo na barra ("Rastro: Pulverização — Talhão 07"), mesmo com a tela desligada ou o app fechado. Ao abrir o app, os pontos entram na operação; se o Android fechou o app no meio, ele continua de onde parou. No navegador continua precisando do app aberto.
 - **PDF do roteiro:** botões PDF e Enviar PDF na tela do roteiro. Monitoramento: média, pontos, nível de ação, mapa da infestação (pontos coloridos com o valor, norte e escala, com a foto da fazenda guardada no fundo quando houver) e a tabela dos pontos com hora e se foi lançado no ponto (GPS até 30 m). Grade de solo: mapa e tabela das etiquetas com as coordenadas.

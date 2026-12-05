@@ -21,6 +21,7 @@ const ALERTA_TIPOS = [
   ['contas', 'Contas a vencer', 'vencidas ou vencendo em até 3 dias', () => podeFinanceiro()],
   ['compras', 'Pedidos de compra', 'aguardando sua aprovação', () => typeof cprDecide !== 'function' || cprDecide()],
   ['vigor', 'Queda de vigor', 'talhão com o vigor (satélite) caindo de uma imagem para a outra'],
+  ['solofrio', 'Solo frio para semear', 'plantio de soja ou milho programado com o solo abaixo da temperatura para semear'],
   ['edy', 'Edy (IA): resumo da manhã e avisos', 'resumo às 6h30 e quando chuva, aplicação, operação e máquina se cruzam', () => typeof edyNotificacoes === 'function']
 ];
 const ALERTA_CFG = 'agro-alertas', ALERTA_ENV = 'agro-alertas-enviados', CHUVA_FORTE_MM = 20, CHUVA_SEVERA_MM = 50, GEADA_C = 3, LOTE_AVISO_DIAS = 30;
@@ -35,7 +36,7 @@ const COR_LARANJA = '#F59E0B', COR_VERMELHO = '#E05A5A', COR_GELO = '#B5D4F4';
 const podeFinanceiro = () => !(typeof nvComum === 'function' && nvComum()) && (typeof nvPodeRota !== 'function' || nvPodeRota('financeiro'));
 function alertaCfg() {
   let c = null; try { c = JSON.parse(safeStorage.get(ALERTA_CFG) || 'null'); } catch { c = null; }
-  return {ativo: false, chuva: true, geada: true, pulverizar: true, revisao: true, maqpend: true, estoque: true, validade: true, silos: true, carencia: true, atrasadas: false, contas: true, compras: true, edy: true, vigor: true, ...(c || {})};
+  return {ativo: false, chuva: true, geada: true, pulverizar: true, revisao: true, maqpend: true, estoque: true, validade: true, silos: true, carencia: true, atrasadas: false, contas: true, compras: true, edy: true, vigor: true, solofrio: true, ...(c || {})};
 }
 const salvarAlertaCfg = c => safeStorage.set(ALERTA_CFG, JSON.stringify(c));
 const horaDe = (dataIso, h) => new Date(`${dataIso}T${String(h).padStart(2, '0')}:00:00`).getTime();
@@ -274,6 +275,18 @@ function calcularAlertas(cfg = alertaCfg(), agora = Date.now()) {
       curto: `Vigor caiu no ${f.name}`, sub: `${f.crop ? f.crop + ' · ' : ''}imagem de ${fmtDate(q.agora.data).slice(0, 5)}`, valor: `-${q.pct}`, unid: '% vigor',
       acoes: [{t: 'Ver onde', rota: `zonas/${f.id}`}, {t: 'Lembrar amanhã', tipo: 'adiar'}]}, horaBoa(agora));
   });
+  // ---------- Lavoura: solo frio para o plantio programado (solo-temp.js) ----------
+  if (tiposOk.solofrio && typeof stPlantiosProgramados === 'function') {
+    const r = stResumo();
+    if (r) stPlantiosProgramados().filter(x => x.data <= addDias(t, 3)).forEach(({o, cultura, data}) => {
+      const s = stSemeadura(cultura, r, data < t ? t : data); if (!s?.frio) return;
+      const f = find('fields', o.fieldId), dia = s.d.d === t ? 'hoje' : fmtDate(s.d.d).slice(0, 5);
+      add('lavoura', {id: `solofrio-${o.id}-${s.d.d}`, tipo: 'solofrio', rota: f ? 'talhao/' + f.id : 'clima', icone: 'escudo',
+        titulo: `Solo frio para semear ${s.c.nome}${f ? ' no ' + f.name : ''}`, texto: `Plantio programado para ${dia}: solo a ${n1(s.d.med6)} °C a 6 cm (média do dia). ${s.c.nome[0].toUpperCase() + s.c.nome.slice(1)} pede ${s.c.faixa}${s.quando ? `; deve chegar a ${s.c.min} °C em ${fmtDate(s.quando.d).slice(0, 5)}` : ''}.`,
+        curto: `Solo frio para ${s.c.nome}${f ? ' · ' + f.name : ''}`, sub: `plantio ${dia}`, valor: String(Math.round(s.d.med6)), unid: '°C solo',
+        acoes: [{t: 'Ver o talhão', rota: f ? 'talhao/' + f.id : 'clima'}, {t: 'Lembrar amanhã', tipo: 'adiar'}]}, horaBoa(agora));
+    });
+  }
   // ---------- Edy: resumo da manhã e avisos que cruzam os dados (edy.js) ----------
   if (tiposOk.edy) { try { edyNotificacoes(agora, horaBoa(agora)).forEach(({quando, ...a}) => add('edy', a, quando)); } catch { /* sem dados */ } }
   return lista;
