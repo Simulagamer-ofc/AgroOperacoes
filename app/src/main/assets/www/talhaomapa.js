@@ -153,7 +153,7 @@ function tmSeguir(mapa, centrar = true) {
   }, TM_GPS);
 }
 // Saiu do mapa: desliga o GPS (economiza bateria)
-addEventListener('hashchange', () => { if (/mapatalhoes|desenhar|roteiro/.test(location.hash) || (typeof rs !== 'undefined' && rs)) return; tmRetomar = null; if (tm.watch != null) tmPararSeguir(); }); // gravando rastro: continua
+addEventListener('hashchange', () => { if (/mapatalhoes|desenhar|roteiro|zonas/.test(location.hash) || (typeof rs !== 'undefined' && rs)) return; tmRetomar = null; if (tm.watch != null) tmPararSeguir(); }); // gravando rastro: continua
 
 // ---------------- Mapa da fazenda ----------------
 VIEWS.mapatalhoes = () => {
@@ -566,4 +566,4 @@ Object.assign(ACTIONS, {
 ABAS.talhoes = [['talhoes', 'Lista'], ['mapatalhoes', 'Mapa']];
 GRUPO_DA_ROTA.talhoes = 'talhoes'; GRUPO_DA_ROTA.mapatalhoes = 'talhoes'; GRUPO_DA_ROTA.desenhar = 'talhoes';
 if (typeof NV_ROTA_TELA === 'object') Object.assign(NV_ROTA_TELA, {mapatalhoes: 'talhoes', desenhar: 'talhoes', importartalhoes: 'talhoes', contorno: 'talhoes'});
-addEventListener('hashchange', () => { if (!/^#\/(mapatalhoes|desenhar|importartalhoes|dividir|roteiro)/.test(location.hash) && tm.mapa) { try { tm.mapa.remove(); } catch { /* ok */ } tm.mapa = null; } });
+addEventListener('hashchange', () => { if (!/^#\/(mapatalhoes|desenhar|importartalhoes|dividir|roteiro|zonas)/.test(location.hash) && tm.mapa) { try { tm.mapa.remove(); } catch { /* ok */ } tm.mapa = null; } });

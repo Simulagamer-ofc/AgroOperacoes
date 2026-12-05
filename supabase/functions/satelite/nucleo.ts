@@ -105,3 +105,27 @@ export function tamanhoFoto([o, s, l, n]: number[]): [number, number] {
   const w = (l - o) * 111320 * Math.cos((s + n) / 2 * Math.PI / 180) / 10, h = (n - s) * 111320 / 10, k = Math.min(1, 2400 / Math.max(w, h));
   return [Math.max(64, Math.round(w * k)), Math.max(64, Math.round(h * k))];
 }
+
+/** Zonas do talhão: tamanho da grade de NDVI (10 m por ponto, no máximo 160 no lado maior). */
+export function tamanhoGrade([o, s, l, n]: number[]): [number, number] {
+  const w = (l - o) * 111320 * Math.cos((s + n) / 2 * Math.PI / 180) / 10, h = (n - s) * 111320 / 10, k = Math.min(1, 160 / Math.max(w, h));
+  return [Math.max(8, Math.round(w * k)), Math.max(8, Math.round(h * k))];
+}
+/** Ponto [lat, lon] dentro do contorno (pontos em [lat, lon]). */
+export function dentroDe(lat: number, lon: number, pts: [number, number][]): boolean {
+  let d = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [yi, xi] = pts[i], [yj, xj] = pts[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) d = !d;
+  }
+  return d;
+}
+/** Grade de NDVI do talhão: camada 0–1 (do PNG com rescale −0,2 a 1) → NDVI × 1000 dentro do contorno, null fora ou sem dado. */
+export function gradeNdvi(camada: Float32Array, w: number, h: number, [o, s, l, n]: number[], pts: [number, number][]): (number | null)[] {
+  const v: (number | null)[] = new Array(w * h).fill(null);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = camada[y * w + x], lat = n - (y + .5) / h * (n - s), lon = o + (x + .5) / w * (l - o);
+    if (!Number.isNaN(c) && dentroDe(lat, lon, pts)) v[y * w + x] = Math.round((c * 1.2 - 0.2) * 1000);
+  }
+  return v;
+}

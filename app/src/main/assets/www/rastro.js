@@ -49,7 +49,7 @@ function rsGravarForm() {
   const ops = db.operations.filter(o => o.status === 'Em andamento' && o.fieldId);
   if (!ops.length) { showToast('Nenhuma operação em andamento num talhão. Inicie a operação primeiro.', true); return; }
   const aqui = tm.ultima && ptTalhaoEm(tm.ultima.lat, tm.ultima.lon), o0 = ops.find(o => o.fieldId === aqui?.id) || ops[0];
-  openForm({title: '🚜 Gravar rastro da operação', sub: 'Grava por onde a máquina passa e mostra a faixa feita no mapa. Funciona sem internet. Deixe o app aberto e a tela ligada enquanto grava.',
+  openForm({title: '🚜 Gravar rastro da operação', sub: `Grava por onde a máquina passa e mostra a faixa feita no mapa. Funciona sem internet. ${window.AndroidBridge?.rastroIniciar ? 'Continua gravando com a tela desligada (aviso fixo na barra do celular).' : 'Deixe o app aberto e a tela ligada enquanto grava.'}`,
     values: {opId: o0.id, largura: o0.rastro?.largura || rsLarguraPadrao(o0)},
     fields: [{k: 'opId', label: 'Operação', type: 'select', options: ops.map(o => ({value: o.id, label: `${o.type} — ${fieldName(o.fieldId)}${o.machineId ? ' • ' + machineName(o.machineId) : ''}`})), required: true, full: true},
       {k: 'largura', label: 'Largura de trabalho (m)', type: 'number', min: 1, step: 0.5, required: true, hint: 'Barra do pulverizador, plantadeira, plataforma… fica lembrada na máquina.'}],
@@ -61,20 +61,46 @@ function rsGravarForm() {
       setTimeout(() => rsIniciar(o.id), 0);
     }});
 }
-async function rsIniciar(opId) {
+async function rsIniciar(opId, continuar = false) {
   const o = find('operations', opId); if (!o) return;
-  if (!/mapatalhoes/.test(location.hash)) { go('mapatalhoes'); setTimeout(() => rsIniciar(opId), 900); return; }
+  if (!continuar && !/mapatalhoes/.test(location.hash)) { go('mapatalhoes'); setTimeout(() => rsIniciar(opId), 900); return; }
   const f = find('fields', o.fieldId), g = f?.contorno?.pontos?.length > 2 ? rsGrade(f.contorno.pontos) : null, cel = new Set(), pts = o.rastro?.pts || [];
   if (g) for (let i = 1; i < pts.length; i++) rsMarcar(g, cel, pts[i - 1], pts[i], o.rastro.largura);
-  rs = {opId, largura: o.rastro.largura, g, cel, novos: 0, wake: null};
-  try { rs.wake = await navigator.wakeLock?.request?.('screen'); } catch { /* o aparelho não deixa manter a tela ligada */ }
+  rs = {opId, largura: o.rastro.largura, g, cel, novos: 0, wake: null, nativo: false, lidos: 0};
+  // No app Android: o próprio Android grava com a tela desligada (aviso fixo na barra); a página busca os pontos
+  const br = window.AndroidBridge, titulo = `Rastro: ${o.type} — ${fieldName(o.fieldId)}`;
+  if (br?.rastroIniciar) {
+    try { rs.nativo = continuar ? !!br.rastroContinuar(titulo) : !!br.rastroIniciar(titulo); } catch { rs.nativo = false; }
+    if (rs.nativo) { rs.lidos = continuar ? (rsEstado()?.lidos || 0) : 0; rsGuardarEstado(); rs.puxar = setInterval(rsPuxar, 4000); rsPuxar(); }
+  }
+  if (!rs.nativo) { try { rs.wake = await navigator.wakeLock?.request?.('screen'); } catch { /* o aparelho não deixa manter a tela ligada */ } }
   if (tm.watch == null && tm.mapa) tmSeguir(tm.mapa);
   rsDesenhar(); rsChip();
 }
+// Situação guardada (o app pode ser fechado pelo Android enquanto o serviço grava): volta a gravar ao abrir
+const RS_ESTADO = 'agro-rastro-ativo';
+const rsEstado = () => { try { return JSON.parse(safeStorage.get(RS_ESTADO) || 'null'); } catch { return null; } };
+const rsGuardarEstado = () => { try { if (rs?.nativo) safeStorage.set(RS_ESTADO, JSON.stringify({opId: rs.opId, lidos: rs.lidos})); else safeStorage.del(RS_ESTADO); } catch { /* sem armazenamento */ } };
+/** Pontos novos gravados pelo Android: entram no rastro da operação. */
+function rsPuxar() {
+  if (!rs?.nativo) return;
+  let r; try { r = JSON.parse(window.AndroidBridge.rastroPontos(rs.lidos)); } catch { return; }
+  (r.pontos || []).forEach(([lat, lon, prec]) => rsGravarPonto({lat, lon, prec: Math.round(prec)}));
+  if (Number.isFinite(r.total) && r.total !== rs.lidos) { rs.lidos = r.total; rsGuardarEstado(); save(); }
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rsPuxar(); });
+setTimeout(() => { // abriu o app com o Android ainda gravando (ou fechado no meio): continua
+  const e = rsEstado(), br = window.AndroidBridge;
+  if (!e?.opId || rs || !br?.rastroAtivo) return;
+  const o = find('operations', e.opId);
+  if (o && o.status === 'Em andamento' && o.rastro && !o.rastro.fim) rsIniciar(e.opId, true);
+  else { try { br.rastroParar(); } catch { /* ok */ } safeStorage.del(RS_ESTADO); }
+}, 1500);
 function rsParar(salvar = true) {
   if (!rs) return;
   const o = find('operations', rs.opId);
   if (salvar && o) { upsert('operations', {...o, rastro: {...o.rastro, fim: new Date().toISOString()}}); }
+  if (rs.nativo) { rsPuxar(); clearInterval(rs.puxar); try { window.AndroidBridge.rastroParar(); } catch { /* ok */ } safeStorage.del(RS_ESTADO); }
   try { rs.wake?.release?.(); } catch { /* já solto */ }
   try { rs.linha?.remove(); } catch { /* mapa fechado */ }
   const txt = o ? rsTexto(find('operations', rs.opId)) : '';
@@ -98,10 +124,11 @@ function rsChip() {
   if (!c) { c = document.createElement('div'); c.className = 'rs-chip'; (document.querySelector('.tm-gps') || document.querySelector('.tm-caixa'))?.before(c); }
   const pts = o?.rastro?.pts || []; let m = 0; for (let i = 1; i < pts.length; i++) m += ptDistRumo({lat: pts[i - 1][0], lon: pts[i - 1][1]}, {lat: pts[i][0], lon: pts[i][1]}).d;
   const pct = rs.g?.dentro.size ? Math.round(rs.cel.size / rs.g.dentro.size * 100) : null;
-  c.innerHTML = `<span class="rs-rec">●</span><div><b>Gravando rastro — ${esc(o?.type || '')} ${esc(fieldName(o?.fieldId))}</b><small>${(m / 1000).toFixed(2).replace('.', ',')} km${pct != null ? ` • ${pct}% do talhão coberto` : ''} • largura ${um1(rs.largura)} m</small></div><button type="button" class="secondary" data-act="rs-parar">■ Parar</button>`;
+  c.innerHTML = `<span class="rs-rec">●</span><div><b>Gravando rastro — ${esc(o?.type || '')} ${esc(fieldName(o?.fieldId))}</b><small>${(m / 1000).toFixed(2).replace('.', ',')} km${pct != null ? ` • ${pct}% do talhão coberto` : ''} • largura ${um1(rs.largura)} m${rs.nativo ? ' • grava com a tela desligada' : ' • deixe o app aberto'}</small></div><button type="button" class="secondary" data-act="rs-parar">■ Parar</button>`;
 }
 // A cada leitura do GPS: grava o ponto (a cada 3 m, com precisão de até 30 m) e atualiza a cobertura
-function rsAoMover(u) {
+function rsAoMover(u) { if (rs && !rs.nativo) rsGravarPonto(u); }
+function rsGravarPonto(u) {
   if (!rs || !u || u.prec > 30) return;
   const o = find('operations', rs.opId); if (!o) { rsParar(false); return; }
   const pts = o.rastro.pts || (o.rastro.pts = []), ult = pts.at(-1), novo = [+u.lat.toFixed(7), +u.lon.toFixed(7), Math.round(Date.now() / 1000)];
