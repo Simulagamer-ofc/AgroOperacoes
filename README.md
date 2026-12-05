@@ -4,6 +4,9 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta11` — **Menu ⋮ não fica mais tapado.**
+- Os menus ⋮ e ⋯ (talhões, máquinas, operações e os outros) perto do fim da tela abrem para cima, sem ficar atrás da barra de baixo, do Edy ou do botão +. Se não couber nem acima, a tela rola até o menu aparecer inteiro.
+
 `1.2.29-beta10` — **Relatório de pesagem com dois totais.**
 - No topo, lado a lado: **Total sem desconto** (líquido = bruto − tara, em kg e sacas) e **Total com desconto** (final = líquido − descontos de umidade, impureza e outros, com o desconto em kg e %).
 - No fim da tabela, duas linhas de total (sem desconto e com desconto, com as sacas). Corrigido: no celular, ao rolar a tabela para o lado, o "Total" cobria o líquido.

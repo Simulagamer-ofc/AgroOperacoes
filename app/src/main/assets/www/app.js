@@ -1453,6 +1453,15 @@ function menuNaTela(d) {
   const r = m.getBoundingClientRect(), s = d.getBoundingClientRect();
   if (r.left < 8) Object.assign(m.style, {right: 'auto', left: `${Math.max(8, Math.min(s.left, innerWidth - 8 - r.width)) - s.left}px`});
   else if (r.right > innerWidth - 8) Object.assign(m.style, {left: 'auto', right: `${r.right - (innerWidth - 8)}px`});
+  // Embaixo: não fica atrás da barra de baixo, do Edy nem do botão +. Cabe acima? Abre para cima; senão rola a tela até caber
+  Object.assign(m.style, {top: '', bottom: ''});
+  const vis = el => { const b = el?.getBoundingClientRect(); return b && b.width && b.height && getComputedStyle(el).visibility !== 'hidden' ? b : null; }; // fixos não têm offsetParent
+  const nav = vis(document.querySelector('.mobile-nav')), fab = vis(document.querySelector('.fab'));
+  const limite = Math.min(innerHeight - 8, nav ? nav.top - 44 : Infinity, fab && fab.left < s.right + 8 ? fab.top - 8 : Infinity);
+  const r2 = m.getBoundingClientRect(), topo = (vis(document.querySelector('.topbar, header.top, .app-top')) || {bottom: 0}).bottom + 8;
+  if (r2.bottom <= limite) return;
+  if (s.top - 6 - r2.height >= topo) Object.assign(m.style, {top: 'auto', bottom: 'calc(100% + 6px)'});
+  else scrollBy({top: r2.bottom - limite, behavior: 'smooth'});
 }
 document.addEventListener('toggle', e => { if (e.target?.matches?.('details.menu-mais') && e.target.open) menuNaTela(e.target); }, true);
 let lastRoute = '';
