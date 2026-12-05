@@ -1420,7 +1420,7 @@ button.conf-chip{border:0;cursor:pointer;font:inherit;font-size:.74rem;padding:3
 .catm-grupo[data-catm-grupo="Inativas"] .catm-tit{color:var(--muted)}
 .catm-grupo[hidden],[data-catm-item][hidden],.catm-nada[hidden],.catm-achados[hidden]{display:none!important}
 /* Talhões no mapa de satélite */
-.tm-caixa{padding:0;overflow:hidden;position:relative}
+.tm-caixa{padding:0;overflow:hidden;position:relative;isolation:isolate;z-index:0} /* o mapa (Leaflet usa z-index 400+) não passa por cima do cabeçalho nem das janelas */
 .tm-mapa{height:min(66vh,620px);min-height:320px;background:#1d2a1f}
 .tm-aviso{position:absolute;left:56px;right:12px;top:12px;z-index:500;background:rgba(20,28,36,.88);color:#fff;border-radius:10px;padding:9px 12px;font-size:.85rem}
 .tm-aviso[hidden]{display:none}
@@ -2663,3 +2663,10 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .carga-cam-bt.on{border-color:var(--green);box-shadow:0 0 0 2px color-mix(in srgb,var(--green) 35%,transparent)}
 .carga-cam-bt.outro{border-style:dashed}
 .carga-cam-sel{font-size:.92rem}.carga-cam-sel .link{background:none;border:0;color:var(--blue);font:inherit;text-decoration:underline;cursor:pointer;padding:0 4px;min-height:0}
+/* Pontos no campo e Ir até (pontos.js) */
+.pt-mk{background:none;border:0}.pt-mk span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.95);border:2px solid #1d2a36;box-shadow:0 2px 8px rgba(0,0,0,.45);font-size:17px;line-height:1}
+.pt-nav{display:flex;align-items:center;gap:12px}.pt-nav>div{flex:1;display:grid;gap:2px}.pt-nav b{font-size:1.15rem}.pt-nav small{color:var(--muted)}
+.pt-seta{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#2f80ed;color:#fff;font-size:30px;font-weight:900;transition:transform .25s ease-out}
+.pt-nav.ok .pt-seta{background:var(--green)}
+.pt-irpara{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:10px}.pt-irpara select{flex:1;min-width:140px}
+.pt-bts{margin:0 0 6px}.pt-res summary{cursor:pointer;padding:10px 0;color:var(--muted)}.pt-row.feito strong{text-decoration:line-through;opacity:.7}

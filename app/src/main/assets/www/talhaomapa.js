@@ -28,10 +28,13 @@ const tmCorCultura = c => typeof corCultura === 'function' ? ((c || '').trim() ?
 
 let tm = {mapa: null, semImagem: 0};
 function tmNovoMapa(el, opcoes = {}) {
+  const seguia = tm.watch != null, alvo = tm.alvo, ultima = tm.ultima; // a tela redesenha (salvou algo): continua seguindo
+  if (alvo && typeof ptNavFim === 'function') ptNavFim();
   tmPararSeguir();
   if (tm.mapa) { try { tm.mapa.remove(); } catch { /* já removido com a tela */ } }
   const L = window.L, mapa = L.map(el, {doubleClickZoom: false, zoomControl: true, attributionControl: true, ...opcoes});
   tm = {mapa, semImagem: 0};
+  if (seguia) setTimeout(() => { if (tm.mapa !== mapa) return; tm.ultima = ultima; tmSeguir(mapa, false); if (alvo && typeof ptIniciarNav === 'function') ptIniciarNav(mapa, alvo, false); }, 0);
   const sat = tmCamadaSatelite(L).addTo(mapa);
   sat.on('tileerror', () => { if (++tm.semImagem === 4) { const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = false; } });
   sat.on('tileload', () => { tm.semImagem = 0; const av = $('.tm-aviso', el.parentElement); if (av) av.hidden = true; });
@@ -67,27 +70,31 @@ function tmOndeEstou(lat, lon, prec) {
   return perto ? `📍 Fora dos talhões • ${perto.d >= 1000 ? (perto.d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(perto.d) + ' m'} do <b>${esc(perto.f.name)}</b>${pr}` : `📍 Você está aqui${pr}`;
 }
 function tmPararSeguir() {
+  if (tm.alvo && typeof ptNavFim === 'function') ptNavFim();
   if (tm.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(tm.watch);
   tm.watch = null; ['posicao', 'precisao'].forEach(k => { try { tm[k]?.remove(); } catch { /* mapa fechado */ } tm[k] = null; });
   document.querySelector('.tm-gps')?.remove();
   document.querySelectorAll('[data-act="tm-eu"]').forEach(b => { b.textContent = '📍 Onde estou'; });
 }
-function tmSeguir(mapa) {
+function tmSeguir(mapa, centrar = true) {
   if (tm.watch != null) { tmPararSeguir(); return; }
   if (!navigator.geolocation) { showToast('Este aparelho não oferece localização'); return; }
   const L = window.L, caixa = mapa.getContainer().parentElement, chip = document.createElement('div');
-  chip.className = 'tm-gps'; chip.innerHTML = `🛰 Procurando satélites…${navigator.onLine === false ? ' Sem internet pode levar 1 a 2 min: fique em área aberta.' : ''}`;
+  chip.className = 'tm-gps'; chip.innerHTML = tm.ultima ? tmOndeEstou(tm.ultima.lat, tm.ultima.lon, tm.ultima.prec) : `🛰 Procurando satélites…${navigator.onLine === false ? ' Sem internet pode levar 1 a 2 min: fique em área aberta.' : ''}`;
   caixa.before(chip); // acima do mapa: sempre à vista (embaixo ficaria atrás da barra e do botão +)
   document.querySelectorAll('[data-act="tm-eu"]').forEach(b => { b.textContent = '■ Parar localização'; });
-  let primeira = true;
+  let primeira = centrar;
   tm.watch = navigator.geolocation.watchPosition(p => {
     const ll = [p.coords.latitude, p.coords.longitude], prec = Math.max(1, Math.round(p.coords.accuracy || 0));
     if (!tm.posicao) {
       tm.precisao = L.circle(ll, {radius: prec, color: '#2f80ed', weight: 1, fillColor: '#2f80ed', fillOpacity: .12, interactive: false}).addTo(mapa);
       tm.posicao = L.circleMarker(ll, {radius: 8, color: '#fff', weight: 3, fillColor: '#2f80ed', fillOpacity: 1, interactive: false}).addTo(mapa);
     } else { tm.posicao.setLatLng(ll); tm.precisao.setLatLng(ll).setRadius(prec); }
-    if (primeira) { mapa.setView(ll, Math.max(mapa.getZoom(), 17)); primeira = false; }
-    chip.innerHTML = tmOndeEstou(ll[0], ll[1], prec);
+    tm.ultima = {lat: ll[0], lon: ll[1], prec, em: Date.now(), rumo: p.coords.speed > 1 && Number.isFinite(p.coords.heading) ? p.coords.heading : tm.ultima?.rumo ?? null};
+    if (primeira && !tm.alvo) mapa.setView(ll, Math.max(mapa.getZoom(), 17));
+    primeira = false;
+    chip.innerHTML = tm.alvo && typeof ptNavHtml === 'function' ? ptNavHtml() : tmOndeEstou(ll[0], ll[1], prec);
+    if (typeof ptAoMover === 'function') ptAoMover();
   }, e => {
     if (e.code === 1) { tmPararSeguir(); showToast('Localização negada: libere nos ajustes do celular', true); return; }
     chip.innerHTML = '🛰 Ainda sem sinal de GPS: vá para uma área aberta. Continua procurando…';
@@ -102,8 +109,8 @@ VIEWS.mapatalhoes = () => {
   const com = fs.filter(f => f.contorno?.pontos?.length > 2), sem = fs.filter(f => !(f.contorno?.pontos?.length > 2)), g = tmGestor();
   const haMapa = com.reduce((s, f) => s + Number(f.contorno.areaHa || 0), 0);
   const legenda = tmCulturas().map(c => `<span class="tm-leg"><i style="background:${tmCorCultura(c === 'Sem cultura' ? '' : c)}"></i>${esc(c)}</span>`).join('');
-  return head('Talhões', `${com.length} de ${fs.length} no mapa • ${um1(haMapa)} ha medidos`, (g ? btn('Importar contornos', 'nav', 'importartalhoes', 'secondary') : '') + btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary') + (g ? btn('+ Novo talhão', 'fd-new') : '')) +
-    `<section class="card tm-caixa"><div class="tm-mapa" id="tmMapa" aria-label="Mapa de satélite dos talhões"></div>${tmAvisoSemImagem}${legenda ? `<div class="tm-legenda">${legenda}</div>` : ''}</section>` +
+  return head('Talhões', `${com.length} de ${fs.length} no mapa • ${um1(haMapa)} ha medidos`, (g ? btn('Importar contornos', 'nav', 'importartalhoes', 'secondary') : '') + btn(tm.watch != null ? '■ Parar localização' : '📍 Onde estou', 'tm-eu', '', 'secondary') + btn('📌 Marcar ponto', 'pt-marcar', '', 'secondary') + (g ? btn('+ Novo talhão', 'fd-new') : '')) +
+    `<section class="card tm-caixa"><div class="tm-mapa" id="tmMapa" aria-label="Mapa de satélite dos talhões"></div>${tmAvisoSemImagem}${legenda ? `<div class="tm-legenda">${legenda}</div>` : ''}</section>` + (typeof ptSecao === 'function' ? ptSecao() : '') +
     (sem.length ? `<div class="section-title"><h3>Sem contorno (${sem.length})</h3></div><section class="card list">${sem.map(f => `<div class="list-row"><div><strong>${esc(f.name)}</strong><small>${num(f.area)} ha no cadastro${f.crop ? ' • ' + esc(f.crop) : ''}</small></div><div class="row-actions">${g ? mini('🛰 Desenhar no satélite', 'nav', 'desenhar/' + f.id) + mini('⌖ Caminhar (GPS)', 'nav', 'contorno/' + f.id) : ''}</div></div>`).join('')}</section>` : '') +
     (fs.length ? '' : `<section class="card">${empty('Nenhum talhão cadastrado', 'Cadastre os talhões, desenhe no satélite ou importe de um arquivo (Google Earth, monitor da máquina, CAR).', g ? {act: 'nav', id: 'importartalhoes', label: 'Importar contornos'} : null)}</section>`);
 };
@@ -119,6 +126,7 @@ VIEWS.mapatalhoes.after = () => {
         .on('click', () => go('talhao/' + f.id)).addTo(mapa);
     });
     tmEnquadrar(mapa, com.map(f => f.contorno.pontos));
+    if (typeof ptDesenhar === 'function') ptDesenhar(mapa);
     setTimeout(() => mapa.invalidateSize(), 50);
   }).catch(() => { el.innerHTML = '<p class="viz-vazio">Não foi possível abrir o mapa.</p>'; });
 };
