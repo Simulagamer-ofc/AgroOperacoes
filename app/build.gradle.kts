@@ -21,8 +21,8 @@ android {
         applicationId = "com.simulagamer.agrooperacoes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 212
-        versionName = "1.2.29-beta10"
+        versionCode = 213
+        versionName = "1.2.29-beta11"
         buildConfigField("long", "CARIMBO", "${carimboTelas}L")
     }
 
