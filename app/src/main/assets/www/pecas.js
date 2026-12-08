@@ -226,7 +226,7 @@ VIEWS.fornecedores = () => {
     (l.length ? `<section class="card list">${l.map(f => `<div class="list-row"><div><strong>${esc(f.nome)}</strong><small>${esc([f.cidade, f.whatsapp, f.email, `${nPecas(f)} ${nPecas(f) === 1 ? 'peça' : 'peças'} no catálogo`].filter(Boolean).join(' • '))}</small></div><div class="row-actions">${g ? mini('Editar', 'fo-editar', f.id) + mini('Excluir', 'fo-del', f.id, 'del') : ''}</div></div>`).join('')}</section>`
       : `<section class="card">${empty('Nenhum fornecedor', 'Cadastre as revendas e distribuidores de peças (ex.: FAGRO, concessionária, loja de filtros).', g ? {act: 'fo-novo', label: '+ Novo fornecedor'} : null)}</section>`);
 };
-TITLES.fornecedores = 'Máquinas e manutenção';
+TITLES.fornecedores = 'Fornecedores';
 Object.assign(ACTIONS, {
   'fo-novo': () => fornecedorForm(), 'fo-editar': id => fornecedorForm(find('fornecedores', id)),
   'fo-del': id => { const f = find('fornecedores', id); if (!f) return; const n = db.pecas.filter(p => (p.fornecedores || []).some(x => x.fornecedorId === id)).length;

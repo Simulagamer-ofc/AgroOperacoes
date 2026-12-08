@@ -54,6 +54,7 @@ FORM_PRE.push(cfg => {
   // Lembrar o último
   if (F === 'chuva' && v.fieldId === undefined) { const u = agRecentes(db.chuvas)[0]; if (u?.fieldId && find('fields', u.fieldId)) { v.fieldId = u.fieldId; cfg._lembrado = {fieldId: u.fieldId}; } }
   if (F === 'abastecimento') { const u = agRecentes(db.fuel)[0];
+    if (!v.machineId && u?.machineId) { const m = find('machines', u.machineId); if (m && !isInactive(m)) v.machineId = u.machineId; }
     if (u?.origem === 'posto') v.origem = 'posto'; else if (u?.itemId && find('stock', u.itemId)) { v.origem = 'estoque'; v.itemId = u.itemId; } }
   if (F === 'mov' && cfg.kind === 'Entrada' && v.itemId && !v.supplier) v.supplier = agRecentes(db.movements.filter(m => m.itemId === v.itemId && m.kind === 'Entrada' && m.supplier))[0]?.supplier || '';
 });
