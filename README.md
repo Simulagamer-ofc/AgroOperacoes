@@ -14,6 +14,7 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 - **Botão "+":** some ao rolar para baixo e volta ao rolar para cima, sem cobrir botões.
 - **Tabelas no celular:** Aplicações, Comparativo de safras, Lotes e Pragas viram cartões, sem rolar para o lado.
 - **Menu:** Grãos numa linha só (Moega, Secador e Silos ficam no painel de grãos). Título do topo certo em Fornecedores, Checklists e Ordem de manutenção. Botão dos formulários: "Salvar".
+- **Foto ao iniciar operação:** passa a ser opcional por padrão (continua aparecendo para quem quiser tirar). O gestor liga a obrigatoriedade em Conferência → Regras da conferência; onde já foi ajustada, fica como está.
 
 `1.2.29-beta16` — **Temperatura do solo.**
 - No talhão (bloco técnico, "Temperatura do solo") e no Clima: a temperatura do solo agora a 6 cm (perto da semente) e a 18 cm, mínima e máxima do dia e o gráfico dos próximos 7 dias com a linha dos 20 °C.

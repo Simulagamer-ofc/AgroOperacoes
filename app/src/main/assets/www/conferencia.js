@@ -4,7 +4,7 @@
 // fotos tiradas na hora com carimbo (data, hora, local, quem) e a situação “A conferir” → Aprovar ou Pedir correção.
 // Vale para o que o usuário comum (operador) conclui; o que o ADM/supervisor conclui não precisa de conferência.
 const CONF_FOTO_PADRAO = ['Plantio', 'Aplicação', 'Limpeza de secador', 'Limpeza de moega', 'Limpeza de silo', 'Tratamento de sementes'];
-const confAjustes = () => { const c = db.settings.conferencia || {}; return {exigir: c.exigir !== false, fotos: Array.isArray(c.fotos) ? c.fotos : CONF_FOTO_PADRAO, fotoInicio: c.fotoInicio !== false}; };
+const confAjustes = () => { const c = db.settings.conferencia || {}; return {exigir: c.exigir !== false, fotos: Array.isArray(c.fotos) ? c.fotos : CONF_FOTO_PADRAO, fotoInicio: c.fotoInicio === true}; };
 const confOperador = () => typeof nvComum === 'function' && nvComum(); // usuário comum ligado a uma fazenda
 const confGestor = () => !confOperador();
 const confUsuario = () => (typeof nv !== 'undefined' && nv?.sessao?.usuario) || '';
