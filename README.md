@@ -4,6 +4,18 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta17` — **Praticidade (revisão do app inteiro).**
+- **Movimentar estoque:** primeiro o movimento (Saída, Entrada ou Ajuste) e só os campos dele; na saída não aparecem mais valor da nota, fornecedor, lote e validade.
+- **Entrada por nota:** um só botão no Estoque e em Compras, para as notas da SEFAZ ou o arquivo XML. Se a nota tem itens de pedidos de compra abertos, o app pergunta se recebe pelos pedidos.
+- **Registrar colheita:** cultura e safra vêm do talhão escolhido.
+- **Monitoramento de pragas:** lista das pragas, doenças e plantas daninhas mais comuns da soja, do milho e do trigo, com a unidade usual de amostragem; estádio provável do talhão como sugestão. O nível de ação continua sendo o da recomendação técnica.
+- **Abastecimento:** já abre na última máquina abastecida.
+- **Telas mais curtas:** no Clima, no Estoque e no Talhão os blocos de consulta ficam recolhidos, com o número principal ao lado do título; o que for aberto fica aberto da próxima vez. O Clima passou de 4 para 2,3 telas.
+- **Botão "+":** some ao rolar para baixo e volta ao rolar para cima, sem cobrir botões.
+- **Tabelas no celular:** Aplicações, Comparativo de safras, Lotes e Pragas viram cartões, sem rolar para o lado.
+- **Menu:** Grãos numa linha só (Moega, Secador e Silos ficam no painel de grãos). Título do topo certo em Fornecedores, Checklists e Ordem de manutenção. Botão dos formulários: "Salvar".
+- **Foto ao iniciar operação:** passa a ser opcional por padrão (continua aparecendo para quem quiser tirar). O gestor liga a obrigatoriedade em Conferência → Regras da conferência; onde já foi ajustada, fica como está.
+
 `1.2.29-beta16` — **Temperatura do solo.**
 - No talhão (bloco técnico, "Temperatura do solo") e no Clima: a temperatura do solo agora a 6 cm (perto da semente) e a 18 cm, mínima e máxima do dia e o gráfico dos próximos 7 dias com a linha dos 20 °C.
 - **Para semear:** soja pede solo de 20 a 30 °C (25 °C o ideal) e milho acima de 10 °C (faixas do Zoneamento Agrícola de Risco Climático). Com plantio programado, o app diz se o solo está bom ou frio no dia do plantio e quando deve chegar à faixa; sem plantio programado, mostra a situação para soja e milho. Avisa também quando a superfície pode passar de 45 °C (calor que prejudica raízes e nodulação).

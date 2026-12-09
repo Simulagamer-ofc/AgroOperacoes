@@ -2692,3 +2692,33 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .st-faixa{stroke:var(--muted);stroke-width:5;stroke-linecap:round;opacity:.35}.st-linha{fill:none;stroke:var(--green);stroke-width:2.2}.st-ok{fill:var(--green)}.st-frio{fill:#4f8fe0}.st-dia{fill:var(--muted);font-size:10px}
 .st-sem{margin:6px 0}.st-sem.aviso{color:#f2994a}.st-sem.ok{color:var(--green)}
 .tec-linha.st-alerta summary b{color:#f2994a}
+
+/* ---------- Praticidade (beta17) ---------- */
+.rc-secao{margin:0 0 14px}
+.rc-secao>.rc-cab{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:52px}
+.rc-secao>.rc-cab::-webkit-details-marker{display:none}
+.rc-secao[open]>.rc-cab{margin-bottom:10px}
+.rc-tit{font-weight:700;flex:1;min-width:0}
+.rc-res{color:var(--muted);font-size:.88rem;text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-seta{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-4px 2px 0 4px;transition:transform .15s;flex:none}
+.rc-secao[open]>.rc-cab .rc-seta{transform:rotate(-135deg);margin-top:4px}
+.rc-secao>:not(summary){margin-top:0}
+@media (max-width: 900px){
+  .fab{transition:transform .2s ease,opacity .2s ease}
+  .fab.fab-escondido{transform:translateY(170%);opacity:0;pointer-events:none}
+}
+@media (max-width: 700px){
+  table.tbl-cartoes thead{display:none}
+  table.tbl-cartoes,table.tbl-cartoes tbody{display:block;width:100%}
+  table.tbl-cartoes tr{display:block;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;background:var(--panel)}
+  table.tbl-cartoes td{display:block;padding:5px 0!important;border:0!important;text-align:right!important;white-space:normal!important;overflow:hidden;background:none!important}
+  table.tbl-cartoes td::before{content:attr(data-label);float:left;margin-right:12px;color:var(--muted);font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.03em;text-align:left;max-width:45%;line-height:1.6}
+  table.tbl-cartoes td:not([data-label])::before{content:none}
+  table.tbl-cartoes td:first-child{font-weight:700}
+  table.tbl-cartoes td,table.tbl-cartoes th{position:static!important;box-shadow:none!important;min-width:0!important;width:auto!important;max-width:none!important;border-right:0!important}
+  .tbl-wrap:has(>table.tbl-cartoes){overflow:visible}
+}
+.nota-opcoes{display:grid;gap:10px;margin:6px 0 4px}
+.nota-op{display:grid;gap:3px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.nota-op small{color:var(--muted);font-weight:500}
+.nota-op.primary{border-color:var(--blue,#2563eb);background:color-mix(in srgb,var(--blue,#2563eb) 10%,var(--panel))}

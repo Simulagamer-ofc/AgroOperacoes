@@ -305,7 +305,7 @@ const normSug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 function openForm(cfg) {
   cfg.values = cfg.values || {};
   FORM_PRE.forEach(h => { try { h(cfg); } catch (e) { console.warn(e); } });
-  const {title, sub, fields, values, submit = 'Salvar no dispositivo', onSubmit, maisRotulo = 'Mais opções'} = cfg;
+  const {title, sub, fields, values, submit = 'Salvar', onSubmit, maisRotulo = 'Mais opções'} = cfg;
   // Sugestões (lista ao digitar): nomes já usados ou cadastrados; com canon, o que bate (sem acento/maiúscula) é gravado igual ao da lista
   const sugDe = f => f.sugestoes ? [...new Set((typeof f.sugestoes === 'function' ? f.sugestoes() : f.sugestoes).map(x => String(x || '').trim()).filter(Boolean))] : [];
   const input = f => {
@@ -918,16 +918,16 @@ function movementForm(itemId, kind) {
     sub: entrada ? 'Compra ou recebimento. Com o valor da nota, o custo médio do item é recalculado.' : saida ? 'Consumo ou aplicação. O custo sai pelo custo médio do item, quando conhecido.' : ajuste ? `Informe o saldo contado. Saldo atual no app: ${num(s0?.qty)} ${s0?.unit || ''}. O custo médio não muda.` : '',
     values: {itemId, kind: kind || 'Saída', date: today(), gasto: 'Sim'},
     fields: [
+      ...(kind ? [] : [{k: 'kind', label: 'Movimento', type: 'select', options: ['Saída', 'Entrada', 'Ajuste de inventário'], required: true, full: true}]),
       {k: 'itemId', label: 'Item', type: 'select', options: stockOptions, required: true, full: true},
-      ...(kind ? [] : [{k: 'kind', label: 'Movimento', type: 'select', options: ['Entrada', 'Saída', 'Ajuste de inventário'], required: true}]),
-      {k: 'qty', label: entrada ? 'Quantidade recebida' : saida ? 'Quantidade usada' : ajuste ? 'Saldo contado' : 'Quantidade', type: 'number', min: 0, required: true, hint: kind ? '' : 'No ajuste, informe o saldo contado'},
+      {k: 'qty', label: entrada ? 'Quantidade recebida' : saida ? 'Quantidade usada' : ajuste ? 'Saldo contado' : 'Quantidade', type: 'number', min: 0, required: true, hint: kind ? '' : 'Saída: o que foi usado. Ajuste: o saldo contado.'},
       {k: 'date', label: 'Data', type: 'date', required: true},
       ...(saida || ajuste ? [] : [
-        {k: 'value', label: 'Valor total da nota (R$)', type: 'number', min: 0, hint: kind ? 'Opcional, mas sem ele o custo médio deixa de ser calculado.' : 'Só para entradas.'},
-        {k: 'supplier', label: 'Fornecedor'}, {k: 'doc', label: 'Nota fiscal / documento'},
-        {k: 'lote', label: 'Lote do fabricante', hint: kind ? '' : 'Só para entradas.'}, {k: 'validade', label: 'Validade', type: 'date', hint: kind ? '' : 'Só para entradas.'},
-        {k: 'gasto', label: 'Lançar o valor em Controle de gastos', type: 'select', options: ['Sim', 'Não'], required: true, hint: 'Só para entradas com valor.'}]),
-      ...(entrada || ajuste ? [] : [{k: 'fieldId', label: 'Talhão (consumo)', type: 'select', options: fieldOptions}]),
+        ...[{k: 'value', label: 'Valor total da nota (R$)', type: 'number', min: 0, hint: 'Opcional, mas sem ele o custo médio deixa de ser calculado.'},
+          {k: 'supplier', label: 'Fornecedor'}, {k: 'doc', label: 'Nota fiscal / documento'},
+          {k: 'lote', label: 'Lote do fabricante'}, {k: 'validade', label: 'Validade', type: 'date'},
+          {k: 'gasto', label: 'Lançar o valor em Controle de gastos', type: 'select', options: ['Sim', 'Não'], required: true, hint: 'Quando houver valor.'}].map(f => kind ? f : {...f, mostrarSe: ['kind', 'Entrada']})]),
+      ...(entrada || ajuste ? [] : [{k: 'fieldId', label: 'Talhão (consumo)', type: 'select', options: fieldOptions, ...(kind ? {} : {mostrarSe: ['kind', 'Saída']})}]),
       ...(saida && s0 && typeof lotesDoItem === 'function' && lotesDoItem(s0.id).length ? [{k: 'lote', label: 'Lote usado', type: 'select', options: () => lotesDoItem(s0.id).map(x => ({value: x.lote, label: `${x.lote} — ${num(x.saldo)} ${s0.unit}${x.validade ? ' • vence ' + fmtDate(x.validade) : ''}`})), hint: 'Sem lote: baixa do lote que vence primeiro.'}] : []),
       {k: 'notes', label: 'Observações', type: 'textarea'}
     ],
@@ -1430,10 +1430,12 @@ function render(anchor = pendingAnchor) {
   }
   document.querySelector('.app').classList.toggle('nx-home', key === 'inicio');
   const menu = (typeof menuDaRota === 'function' && menuDaRota(name, arg)) || GRUPO_DA_ROTA[key] || key;
-  const titulo = TITLES[menu] || TITLES[key];
+  const subTela = GRUPO_DA_ROTA[key] && !ABAS[GRUPO_DA_ROTA[key]]?.some(([r]) => r === key) && TITLES[key];
+  const titulo = subTela || TITLES[menu] || TITLES[key];
   $('#viewTitle').textContent = titulo || (name === 'talhao' ? 'Talhões' : 'MercaPlant');
   document.title = `${titulo || 'MercaPlant'} — MercaPlant`;
-  $$('[data-route]').forEach(b => b.classList.toggle('active', b.dataset.route === menu));
+  const ativo = $$('[data-route]').some(b => b.dataset.route === menu) ? menu : String(menu).split('/')[0];
+  $$('[data-route]').forEach(b => b.classList.toggle('active', b.dataset.route === ativo));
   // Abas só nas telas de lista do grupo (não no detalhe de um lote ou de uma ordem)
   if (GRUPO_DA_ROTA[name] && !arg) view.querySelector('.view-head')?.insertAdjacentHTML('afterend', barraAbas(name));
   try { VIEWS[name].after?.(anchor); } catch (err) { falhaInesperada(err); }
