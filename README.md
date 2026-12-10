@@ -4,6 +4,12 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta19` — **Uma aba de cada vez, funções com limite e IA com aviso claro.**
+- **Duas abas no computador:** quando o MercaPlant abre em outra aba, a anterior para de gravar e avisa ("O MercaPlant foi aberto em outra aba"), com o botão "Usar nesta aba". Antes, a última aba a gravar apagava o que a outra tinha lançado.
+- **Funções do servidor abertas** (satélite, INMET, REDEMET): limite de consultas por endereço, para quem pegar a chave pública do app não usar sem limite (o uso normal, mesmo com a fazenda inteira no mesmo endereço, fica bem abaixo).
+- **Edy:** quando o Google recusa por pendência de pagamento ou cota esgotada na conta que paga a IA, a mensagem diz isso ("avise o administrador do sistema") em vez de "chave recusada".
+- **Sincronização:** a cópia usada para juntar campo a campo fica guardada como objeto (antes, texto dentro de texto: 1,5× o banco; agora 1,27×), e a verificação do que falta enviar ficou mais leve.
+
 `1.2.29-beta18` — **Robustez (revisão crítica).**
 - **Armazenamento sem teto:** os dados da fazenda saem do localStorage (limite de uns 5 milhões de caracteres, que uma fazenda média enche em uma ou duas safras) e vão para o IndexedDB do aparelho (`armazem.js`), que funciona sem internet e vai até o espaço livre do celular. Na primeira abertura, o que estava guardado é copiado sozinho e só depois apagado do lugar antigo; nada é baixado de novo e nada pendente se perde. Teste: fazenda com 3 anos (9 mil operações, 8 mil gastos) grava e reabre normalmente.
 - **Dois aparelhos no mesmo registro:** a sincronização junta campo a campo (quem alterou cada campo fica com a sua alteração; o mesmo campo nos dois, vale o mais recente). O horímetro da máquina nunca volta para trás.

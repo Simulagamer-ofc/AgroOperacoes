@@ -95,6 +95,9 @@ export function textoDaResposta(j: Record<string, unknown>): string {
 
 /** Mensagem para a pessoa a partir do erro do Gemini. */
 export function erroGemini(status: number, corpo: string): {status: number, msg: string} {
+  // Conta do Google (AI Studio) com pagamento ou verificação pendente, ou cota do plano esgotada: não adianta tentar de novo
+  if (/billing|payment|verification issue/i.test(corpo) && status === 403) return {status: 503, msg: 'O Edy está indisponível: a conta do Google que paga a IA tem uma pendência de pagamento ou verificação. Avise o administrador do sistema (aistudio.google.com/billing).'};
+  if (status === 429 && /exceeded your current quota|check your plan and billing/i.test(corpo)) return {status: 503, msg: 'O Edy está indisponível: a cota da IA no Google acabou (plano ou pagamento). Avise o administrador do sistema.'};
   if (status === 429) return {status: 429, msg: 'A IA está no limite de uso agora. Tente de novo em 1 minuto.'};
   if (status === 400 && /API key|API_KEY/i.test(corpo)) return {status: 503, msg: 'A chave da IA no servidor não foi aceita pelo Google. Confira a GEMINI_API_KEY.'};
   if (status === 403) return {status: 503, msg: 'O Google recusou a chave da IA (sem permissão). Confira o projeto da GEMINI_API_KEY no AI Studio.'};

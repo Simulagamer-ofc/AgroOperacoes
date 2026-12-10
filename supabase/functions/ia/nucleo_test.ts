@@ -29,6 +29,11 @@ Deno.test('erros do Gemini viram mensagem clara', () => {
   assertEquals(erroGemini(429, '').status, 429);
   assertEquals(erroGemini(400, 'API key not valid').status, 503);
   assertEquals(erroGemini(503, '').status, 502);
+  const conta = erroGemini(403, '{"error":{"code":403,"message":"Your billing account has a payment or verification issue. Check your billing details","status":"PERMISSION_DENIED"}}');
+  assertEquals(conta.status, 503); assertEquals(/pendência de pagamento/.test(conta.msg), true);
+  const cota = erroGemini(429, 'You exceeded your current quota, please check your plan and billing details.');
+  assertEquals(cota.status, 503); assertEquals(/cota da IA/.test(cota.msg), true);
+  assertEquals(erroGemini(403, 'PERMISSION_DENIED').msg.includes('recusou a chave'), true);
 });
 
 import {conversa} from './nucleo.ts';
