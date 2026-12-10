@@ -11,6 +11,7 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 - **Mais rápido em fazenda grande:** Combustível de 3,3 s para 0,2 s; o topo só recalcula o que falta enviar quando algo muda.
 - **Abastecimento:** já abre como o último (máquina, origem, combustível e tanque cheio); sem máquina cadastrada, abre o cadastro da máquina.
 - **"+" com "Chegou carga"** em fazendas com unidade de grãos.
+- **Edy para todos os cargos:** quem tem acesso limitado também conversa com o Edy, levando para a IA só o que as telas da sua função mostram (um tratorista: operações, máquinas, chuva e tempo; sem estoque, grãos, produção ou financeiro).
 - **Telas vazias:** Compras e Financeiro sem as fileiras de zeros até o primeiro lançamento. Moega: o medidor de umidade fica recolhido, abaixo das cargas. Talhão: "Últimas operações", o mesmo nome do menu.
 
 `1.2.29-beta17` — **Praticidade (revisão do app inteiro).**

@@ -485,7 +485,18 @@ Object.assign(ACTIONS, {
   },
 
 });
-if (typeof NV_ROTA_TELA === 'object') NV_ROTA_TELA.assistente = 'inicio';
+// Edy liberado para todos os cargos (1.2.29-beta18). Quem tem acesso limitado só leva para a IA o que as telas da sua
+// função mostram: um tratorista pergunta sobre operações, máquinas e o tempo, sem estoque, grãos ou produção de outras telas.
+if (typeof NV_ROTA_TELA === 'object') delete NV_ROTA_TELA.assistente;
+const IA_TELA_DO_DADO = {talhoes: 'talhoes', analisesSolo: 'talhoes', operacoes: 'operacoes', produtividade: 'producao', colheitas: 'producao',
+  estoque: 'estoque', maquinas: 'maquinas', manutencoes: 'maquinas', pragas: 'pragas', aplicacoes: 'aplicacoes', sementes: 'sementes', graos: 'secagem'};
+const iaContextoCompleto = iaContexto;
+iaContexto = function (...a) {
+  const c = iaContextoCompleto.apply(this, a);
+  if (typeof nvTemTela !== 'function') return c;
+  for (const [k, tela] of Object.entries(IA_TELA_DO_DADO)) if (k in c && !nvTemTela(tela)) delete c[k];
+  return c;
+};
 
 // MercaClima: perguntas prontas sobre o tempo
 if (VIEWS.clima) {
