@@ -157,10 +157,23 @@ async function mosaico(q: URLSearchParams) {
   return new Response(await r.arrayBuffer(), {headers: {...CORS, 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800'}});
 }
 
+// Limite por endereço (IP) nesta instância da função: barra abuso de quem pegou a chave pública do app
+// (sem custo de banco; cada instância conta a sua parte). Uso normal, mesmo com a fazenda inteira no mesmo IP, fica bem abaixo.
+const USO_IP = new Map<string, {desde: number, n: number}>();
+function passouDoLimite(req: Request, max: number, janelaMs = 600_000): boolean {
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sem-ip', agora = Date.now();
+  let u = USO_IP.get(ip);
+  if (!u || agora - u.desde > janelaMs) { u = {desde: agora, n: 0}; USO_IP.set(ip, u); }
+  u.n++;
+  if (USO_IP.size > 5000) USO_IP.delete(USO_IP.keys().next().value!);
+  return u.n > max;
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', {headers: CORS});
   const q = new URL(req.url).searchParams;
   if ((req.headers.get('apikey') || q.get('apikey')) !== CHAVE_APP) return json({erro: 'não autorizado'}, 401);
+  if (passouDoLimite(req, 3000)) return json({erro: 'Muitas consultas deste endereço. Tente de novo em alguns minutos.'}, 429);
   try {
     if (q.get('acao') === 'tile' && req.method === 'GET') return await mosaico(q);
     if (q.get('acao') === 'desenhar' && req.method === 'GET') return await desenhar(q);

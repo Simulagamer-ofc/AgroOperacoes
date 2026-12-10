@@ -52,7 +52,9 @@ const nvHashTexto = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++
 function nvHash(r) { return nvHashTexto(nvCanon(r)); }
 const nvChave = (c, id) => c + '|' + id;
 // Base = [impressão, saldo do estoque, cópia do registro]: a cópia permite juntar campo a campo quando os dois lados mudaram
-const nvBaseDe = (c, r) => { const t = nvCanon(r); return [nvHashTexto(t), c === 'stock' ? Number(r.qty) || 0 : 0, t]; };
+// A cópia fica como objeto (texto dentro de texto ocupava 1,5× o banco); bases da beta18 guardavam a cópia como texto
+const nvBaseDe = (c, r) => { const t = nvCanon(r); return [nvHashTexto(t), c === 'stock' ? Number(r.qty) || 0 : 0, JSON.parse(t)]; };
+const nvCopiaDaBase = b => { const x = b?.[2]; if (x && typeof x === 'object') return x; if (typeof x === 'string') { try { return JSON.parse(x); } catch { return null; } } return null; };
 // Junta duas versões do mesmo registro a partir da última versão em comum: cada campo fica com quem o alterou;
 // se os dois alteraram o mesmo campo, vale o mais recente. Horímetro de máquina: vale o maior.
 function nvJuntarCampos(c, base, local, remoto) {
@@ -84,10 +86,10 @@ function nvPendentes(d = db, base = nvBase) {
   const itens = [], presentes = nvPresentes(d);
   for (const c of COLLECTIONS) for (const r of d[c] || []) {
     if (!r?.id) continue;
-    const b = nvBaseDe(c, r);
+    const h = nvHash(r); // só a impressão para comparar; a base completa (com a cópia) só de quem vai ser enviado
     const bk = base[nvChave(c, r.id)];
     // Estoque: vai junto o saldo que o servidor tinha (o servidor soma só a diferença lançada neste aparelho)
-    if (bk?.[0] !== b[0]) itens.push({c, id: r.id, data: JSON.parse(JSON.stringify(r)), deleted: false, base: b, ...(c === 'stock' && bk && bk.length > 1 ? {saldoBase: Number(bk[1]) || 0} : {})});
+    if (bk?.[0] !== h) itens.push({c, id: r.id, data: JSON.parse(JSON.stringify(r)), deleted: false, base: nvBaseDe(c, r), ...(c === 'stock' && bk && bk.length > 1 ? {saldoBase: Number(bk[1]) || 0} : {})});
   }
   for (const [k, e] of nvExclusoes(d)) if (base[k] && !presentes[e.c]?.has(e.id)) itens.push({c: e.c, id: e.id, data: {_mod: e.at}, deleted: true, base: null});
   return itens;
@@ -267,7 +269,7 @@ function nvAplicar(row, exclusoes) {
   if (!localAlterado) { lista[i] = remoto; nvBase[k] = nvBaseDe(c, remoto); return 1; }
   // Alterado nos dois lados: junta campo a campo (com a cópia da base) ou, sem a cópia (bases antigas), vale o mais recente;
   // no estoque, soma o que este aparelho lançou ao saldo do servidor
-  let baseReg = null; try { baseReg = typeof base?.[2] === 'string' ? JSON.parse(base[2]) : null; } catch { baseReg = null; }
+  const baseReg = nvCopiaDaBase(base);
   let fica = baseReg ? nvJuntarCampos(c, baseReg, local, remoto) : (remoto._mod || 0) > (local._mod || 0) ? remoto : local;
   if (!baseReg && c === 'machines' && Number(local.hours) > Number(remoto.hours || 0) && fica === remoto) fica = {...remoto, hours: local.hours};
   if (c === 'stock' && base && base.length > 1) fica = {...fica, qty: nvArred((Number(remoto.qty) || 0) + (Number(local.qty) || 0) - (Number(base[1]) || 0))};

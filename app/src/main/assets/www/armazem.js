@@ -10,7 +10,7 @@
   'use strict';
   const GRANDE = /^(agro-db-|agro-nuvem-base$|agro-cofre-)/;
   const mem = new Map(), pend = new Map(); // pend: chave → texto (gravar) ou null (apagar)
-  let banco = null, ativo = false, gravando = false;
+  let banco = null, ativo = false, gravando = false, parado = false;
 
   const ls = {
     chaves() { const l = []; try { for (let i = 0; i < localStorage.length; i++) l.push(localStorage.key(i)); } catch { /* sem localStorage */ } return l; },
@@ -50,8 +50,9 @@
     get ativo() { return ativo; },
     cuida: k => ativo && GRANDE.test(k),
     get(k) { return mem.has(k) ? mem.get(k) : ls.get(k); },
-    set(k, v) { v = String(v); mem.set(k, v); pend.set(k, v); ls.del(k); queueMicrotask(descarregar); return true; },
-    del(k) { mem.delete(k); pend.set(k, null); ls.del(k); queueMicrotask(descarregar); },
+    set(k, v) { v = String(v); mem.set(k, v); if (parado) return true; pend.set(k, v); ls.del(k); queueMicrotask(descarregar); return true; },
+    del(k) { mem.delete(k); if (parado) return; pend.set(k, null); ls.del(k); queueMicrotask(descarregar); },
+    get parado() { return parado; },
     chaves() { return [...new Set([...ls.chaves(), ...(ativo ? mem.keys() : [])])]; },
     tamanho() { let n = 0; for (const v of mem.values()) n += v.length; return n; },
     descarregar
@@ -91,6 +92,7 @@
     };
     const fim = () => {
       EventTarget.prototype.addEventListener = original;
+      try { umaAbaSo(); } catch (e) { console.warn(e); }
       const chamar = tipo => { for (const [alvo, fn] of fila[tipo]) { try { fn.call(alvo, new Event(tipo)); } catch (e) { console.error(e); } } };
       chamar('DOMContentLoaded');
       if (document.readyState === 'complete') chamar('load'); else original.call(window, 'load', () => chamar('load'));
@@ -102,5 +104,25 @@
       document.body.appendChild(s);
     });
   }
+  // Uma aba de cada vez: quando o app abre em outra aba (no computador), esta para de gravar e avisa.
+  // Duas abas gravando o banco inteiro apagavam o que a outra tinha lançado (a última a gravar vencia).
+  function umaAbaSo() {
+    if (!ativo || typeof BroadcastChannel !== 'function') return;
+    const eu = Math.random().toString(36).slice(2), canal = new BroadcastChannel('mercaplant-abas');
+    canal.onmessage = e => {
+      if (e.data?.tipo !== 'assumi' || e.data.id === eu || parado) return;
+      descarregar(); parado = true;
+      const d = document.createElement('div'); d.id = 'mpAbaParada';
+      d.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(15,23,42,.72);padding:24px;font-family:system-ui,sans-serif');
+      d.innerHTML = '<div style="max-width:420px;background:#fff;color:#0f172a;border-radius:18px;padding:22px 22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
+        + '<h2 style="margin:0 0 8px;font-size:1.2rem">O MercaPlant foi aberto em outra aba</h2>'
+        + '<p style="margin:0 0 16px;line-height:1.45;color:#334155">Esta aba parou de gravar para uma não apagar o que a outra lançou. Continue na outra aba ou use esta (ela carrega os dados mais novos).</p>'
+        + '<button type="button" style="width:100%;padding:13px;border:0;border-radius:12px;background:#15803d;color:#fff;font-weight:700;font-size:1rem">Usar nesta aba</button></div>';
+      d.querySelector('button').onclick = () => location.reload();
+      document.body.appendChild(d);
+    };
+    canal.postMessage({tipo: 'assumi', id: eu});
+  }
+
   iniciar().catch(e => { ativo = false; console.warn('IndexedDB indisponível; dados no localStorage', e); }).finally(carregarScripts);
 })();
