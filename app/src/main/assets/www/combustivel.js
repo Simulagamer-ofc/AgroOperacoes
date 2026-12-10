@@ -9,13 +9,17 @@ let combPeriodo = 'mes';
 function intervalosConsumo(machineId) {
   const ab = db.fuel.filter(f => f.machineId === machineId && Number(f.hours) > 0).sort((a, b) => Number(a.hours) - Number(b.hours) || a.date.localeCompare(b.date));
   const out = [];
+  // Área trabalhada entre duas datas: operações concluídas da máquina em ordem de data, com a área acumulada (uma passada só)
+  const ops = db.operations.filter(o => o.machineId === machineId && o.status === 'Concluída' && o.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const acum = [0]; ops.forEach((o, i) => acum.push(acum[i] + (Number(o.area) || 0)));
+  const ateData = d => { let lo = 0, hi = ops.length; while (lo < hi) { const m = (lo + hi) >> 1; if (String(ops[m].date) <= d) lo = m + 1; else hi = m; } return lo; }; // quantas com data <= d
   let ultimoCheio = null, litros = 0;
   for (const f of ab) {
     if (ultimoCheio) litros += Number(f.liters) || 0;
     if (f.cheio === 'Sim') {
       if (ultimoCheio) {
         const horas = Number(f.hours) - Number(ultimoCheio.hours);
-        const area = db.operations.filter(o => o.machineId === machineId && o.status === 'Concluída' && o.date > ultimoCheio.date && o.date <= f.date).reduce((s, o) => s + (Number(o.area) || 0), 0);
+        const area = acum[ateData(String(f.date))] - acum[ateData(String(ultimoCheio.date))];
         if (horas > 0) out.push({de: ultimoCheio, ate: f, litros, horas, lh: litros / horas, area, lha: area > 0 ? litros / area : null});
       }
       ultimoCheio = f; litros = 0;

@@ -54,7 +54,8 @@ FORM_PRE.push(cfg => {
   // Lembrar o último
   if (F === 'chuva' && v.fieldId === undefined) { const u = agRecentes(db.chuvas)[0]; if (u?.fieldId && find('fields', u.fieldId)) { v.fieldId = u.fieldId; cfg._lembrado = {fieldId: u.fieldId}; } }
   if (F === 'abastecimento') { const u = agRecentes(db.fuel)[0];
-    if (!v.machineId && u?.machineId) { const m = find('machines', u.machineId); if (m && !isInactive(m)) v.machineId = u.machineId; }
+    // Já abre como o último abastecimento (máquina, origem, combustível, tanque cheio, operador); litros e horímetro sempre digitados
+    if (!v.machineId && u?.machineId) { const m = find('machines', u.machineId); if (m && !isInactive(m)) { v.machineId = u.machineId; for (const k of ['origem', 'itemId', 'cheio', 'operator']) if (u[k] && v[k] == null) v[k] = u[k]; } }
     if (u?.origem === 'posto') v.origem = 'posto'; else if (u?.itemId && find('stock', u.itemId)) { v.origem = 'estoque'; v.itemId = u.itemId; } }
   if (F === 'mov' && cfg.kind === 'Entrada' && v.itemId && !v.supplier) v.supplier = agRecentes(db.movements.filter(m => m.itemId === v.itemId && m.kind === 'Entrada' && m.supplier))[0]?.supplier || '';
 });
@@ -75,7 +76,7 @@ FORM_POS.push((cfg, form) => {
   }
   // ↺ Igual ao último (o número da leitura nunca é copiado)
   if (novo && F === 'abastecimento') { const u = agRecentes(db.fuel)[0], m = u && find('machines', u.machineId);
-    if (m && !isInactive(m)) agBotaoUltimo(form, `↺ Igual ao último: ${m.name}${u.origem === 'posto' ? ', posto' : ''}`, () => {
+    if (m && !isInactive(m) && form.elements.machineId?.value !== u.machineId) agBotaoUltimo(form, `↺ Igual ao último: ${m.name}${u.origem === 'posto' ? ', posto' : ''}`, () => {
       agSet(form, 'machineId', u.machineId); agSet(form, 'origem', u.origem); agSet(form, 'itemId', u.itemId); agSet(form, 'cheio', u.cheio); if (u.operator && !form.elements.operator.value) form.elements.operator.value = u.operator; form.elements.liters?.focus(); }); }
   if (novo && F === 'chuva') { const u = agRecentes(db.chuvas)[0];
     if (u) agBotaoUltimo(form, `↺ Igual à última: ${u.fieldId ? fieldName(u.fieldId) || 'talhão' : 'sede'}${u.hora ? ', ' + u.hora : ''}`, () => { agSet(form, 'fieldId', u.fieldId || ''); if (!u.fieldId && form.elements.fieldId) { form.elements.fieldId.value = ''; form.elements.fieldId.dispatchEvent(new Event('change', {bubbles: true})); } if (u.hora) { form.elements.hora.value = u.hora; form.elements.hora.dispatchEvent(new Event('change', {bubbles: true})); } form.elements.mm?.focus(); }); }

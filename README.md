@@ -4,6 +4,16 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta18` — **Robustez (revisão crítica).**
+- **Armazenamento sem teto:** os dados da fazenda saem do localStorage (limite de uns 5 milhões de caracteres, que uma fazenda média enche em uma ou duas safras) e vão para o IndexedDB do aparelho (`armazem.js`), que funciona sem internet e vai até o espaço livre do celular. Na primeira abertura, o que estava guardado é copiado sozinho e só depois apagado do lugar antigo; nada é baixado de novo e nada pendente se perde. Teste: fazenda com 3 anos (9 mil operações, 8 mil gastos) grava e reabre normalmente.
+- **Dois aparelhos no mesmo registro:** a sincronização junta campo a campo (quem alterou cada campo fica com a sua alteração; o mesmo campo nos dois, vale o mais recente). O horímetro da máquina nunca volta para trás.
+- **Conferência de valores** (`conferir.js`): avisa antes de salvar e salva no segundo toque — abastecimento muito acima do maior da máquina ou preço por litro fora do comum; entrada de estoque com custo muito diferente do custo médio; conta ou gasto muito acima do maior já lançado ou vencimento a mais de 2 anos; talhão sem área, enorme ou com nome repetido; contagem de pragas impossível; carência acima de 120 dias; produtividade impossível na colheita; chuva acima de 200 mm; operação de lavoura sem talhão.
+- **Mais rápido em fazenda grande:** Combustível de 3,3 s para 0,2 s; o topo só recalcula o que falta enviar quando algo muda.
+- **Abastecimento:** já abre como o último (máquina, origem, combustível e tanque cheio); sem máquina cadastrada, abre o cadastro da máquina.
+- **"+" com "Chegou carga"** em fazendas com unidade de grãos.
+- **Edy para todos os cargos:** quem tem acesso limitado também conversa com o Edy, levando para a IA só o que as telas da sua função mostram (um tratorista: operações, máquinas, chuva e tempo; sem estoque, grãos, produção ou financeiro).
+- **Telas vazias:** Compras e Financeiro sem as fileiras de zeros até o primeiro lançamento. Moega: o medidor de umidade fica recolhido, abaixo das cargas. Talhão: "Últimas operações", o mesmo nome do menu.
+
 `1.2.29-beta17` — **Praticidade (revisão do app inteiro).**
 - **Movimentar estoque:** primeiro o movimento (Saída, Entrada ou Ajuste) e só os campos dele; na saída não aparecem mais valor da nota, fornecedor, lote e validade.
 - **Entrada por nota:** um só botão no Estoque e em Compras, para as notas da SEFAZ ou o arquivo XML. Se a nota tem itens de pedidos de compra abertos, o app pergunta se recebe pelos pedidos.

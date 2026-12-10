@@ -12,6 +12,7 @@ async () => {
   // Abre a ação, preenche e salva. confirmacoes = quantos avisos "toque de novo" aceitar. Retorna {salvo, msgs}
   async function F(act, id, vals, confirmacoes = 0) {
     closeModal?.(); toasts.length = 0;
+    await espera(25); // deixa passar uma troca de tela pendente (hashchange fecha o formulário que acabou de abrir)
     const r = ACTIONS[act](id); if (r?.then) await r; await espera(20);
     const f = document.querySelector('#dialog form'); if (!f) return {salvo: false, msgs: ['formulário não abriu']};
     for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) return {salvo: false, msgs: ['campo inexistente ' + k]}; el.value = v; el.dispatchEvent(new Event('change', {bubbles: true})); }

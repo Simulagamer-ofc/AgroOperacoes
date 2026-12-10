@@ -1,5 +1,5 @@
 'use strict';
-/* MercaPlant — app offline (dados salvos no dispositivo via localStorage). */
+/* MercaPlant — app offline (dados salvos no dispositivo: IndexedDB pelo armazem.js; localStorage se não houver). */
 
 // ---------- Utilidades ----------
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -16,10 +16,14 @@ const num = (v, dec = 0) => Number(v || 0).toLocaleString('pt-BR', {minimumFract
 const um1 = v => Number(v).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoDate(d); };
 const byDateDesc = (a, b) => String((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || ''));
+// Dados grandes (banco, base da sincronização, cofres, cópias) vão para o armazém do aparelho (armazem.js, IndexedDB)
+const mpGrande = k => !!window.mpArmazem?.cuida(k);
 const safeStorage = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* ignora */ } }
+  get(k) { if (mpGrande(k)) return mpArmazem.get(k); try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { if (mpGrande(k)) return mpArmazem.set(k, v); try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { if (mpGrande(k)) return mpArmazem.del(k); try { localStorage.removeItem(k); } catch { /* ignora */ } },
+  // Todas as chaves guardadas (localStorage e armazém)
+  chaves() { if (window.mpArmazem) return mpArmazem.chaves(); const l = []; try { for (let i = 0; i < localStorage.length; i++) l.push(localStorage.key(i)); } catch { /* ignora */ } return l; }
 };
 
 // ---------- Banco de dados local ----------
@@ -60,7 +64,10 @@ let db = loadDb();
 // Funciona para qualquer forma de gravação: compara cada registro com o que estava salvo antes.
 let impressoes = null;
 const impressao = r => { const {_mod, ...resto} = r; return JSON.stringify(resto); };
+// Versão dos dados: muda a cada gravação (o topo só recalcula o que falta enviar quando ela muda)
+var mpVersaoDados = 0;
 function carimbar() {
+  mpVersaoDados++;
   const agora = Date.now(), novo = {};
   db._removidos ||= [];
   for (const c of COLLECTIONS) {
@@ -301,6 +308,8 @@ function numeroBR(str) {
 //   mostrarSeAlgum: [[campo, valor], [outro, valor]] → aparece quando QUALQUER uma das condições vale (ex.: placa: medidor em km OU tipo veículo)
 // Ganchos dos formulários (agil.js): FORM_PRE ajusta campos e valores antes de abrir; FORM_POS age no formulário aberto
 const FORM_PRE = [], FORM_POS = [];
+// Conferência de valores fora do comum (conferir.js): devolve um aviso; salvar de novo confirma
+const FORM_CONFERIR = [];
 const normSug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 function openForm(cfg) {
   cfg.values = cfg.values || {};
@@ -350,6 +359,8 @@ function openForm(cfg) {
       out[f.k] = n;
     });
     if (!form.checkValidity()) { const inv = form.querySelector(':invalid'); const det = inv?.closest('details'); if (det) det.open = true; form.reportValidity(); if (inv?.validity.customError) showToast(inv.validationMessage); return; }
+    const aviso = FORM_CONFERIR.map(h => { try { return h(cfg, out) || ''; } catch (e) { console.warn(e); return ''; } }).find(Boolean);
+    if (aviso && form.dataset.conferido !== aviso) { form.dataset.conferido = aviso; showToast(`${aviso} Se estiver certo, toque em ${submit} de novo.`, true); return; }
     const err = onSubmit(out);
     if (err) { showToast(err, true); return; }
     closeModal(); render();
