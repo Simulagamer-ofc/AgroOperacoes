@@ -29,7 +29,7 @@ let nvStatus = 'parado', nvErro = '', nvRodando = null, nvRepetir = false, nvAge
 // Situação desta conta nas fazendas (pedido aguardando, desativado) e link de recuperação de senha aberto
 let nvAcessos = null, nvRecuperacao = null, nvAguardando = null;
 
-const nvSalvar = () => { safeStorage.set(NV_ESTADO, JSON.stringify(nv)); safeStorage.set(NV_BASE, JSON.stringify(nvBase)); };
+const nvSalvar = () => { mpVersaoDados++; safeStorage.set(NV_ESTADO, JSON.stringify(nv)); safeStorage.set(NV_BASE, JSON.stringify(nvBase)); };
 const nvVinculado = () => !!(nv.sessao && nv.fazenda);
 // ADM do sistema: entra sem fazenda (os dados ficam só no aparelho até entrar numa fazenda)
 // Senha provisória ou link de recuperação: só libera depois de criar a senha nova
@@ -48,9 +48,24 @@ const nvComum = () => nvPapel() === 'member';
 const nvCanon = v => Array.isArray(v) ? '[' + v.map(nvCanon).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function').sort().map(k => JSON.stringify(k) + ':' + nvCanon(v[k])).join(',') + '}'
   : JSON.stringify(v ?? null);
-function nvHash(r) { const s = nvCanon(r); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + s.length.toString(36); }
+const nvHashTexto = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + s.length.toString(36); };
+function nvHash(r) { return nvHashTexto(nvCanon(r)); }
 const nvChave = (c, id) => c + '|' + id;
-const nvBaseDe = (c, r) => c === 'stock' ? [nvHash(r), Number(r.qty) || 0] : [nvHash(r)];
+// Base = [impressão, saldo do estoque, cópia do registro]: a cópia permite juntar campo a campo quando os dois lados mudaram
+const nvBaseDe = (c, r) => { const t = nvCanon(r); return [nvHashTexto(t), c === 'stock' ? Number(r.qty) || 0 : 0, t]; };
+// Junta duas versões do mesmo registro a partir da última versão em comum: cada campo fica com quem o alterou;
+// se os dois alteraram o mesmo campo, vale o mais recente. Horímetro de máquina: vale o maior.
+function nvJuntarCampos(c, base, local, remoto) {
+  const novoRemoto = (remoto._mod || 0) > (local._mod || 0), igual = (a, b) => nvCanon(a) === nvCanon(b), out = {};
+  for (const k of new Set([...Object.keys(local), ...Object.keys(remoto)])) {
+    const l = local[k], r = remoto[k], b = base[k];
+    const v = igual(l, b) ? r : igual(r, b) ? l : novoRemoto ? r : l;
+    if (v !== undefined) out[k] = v;
+  }
+  if (c === 'machines' && Number.isFinite(+local.hours) && Number.isFinite(+remoto.hours) && local.hours !== '' && remoto.hours !== '') out.hours = Math.max(+local.hours, +remoto.hours);
+  out.id = local.id; out._mod = Math.max(local._mod || 0, remoto._mod || 0);
+  return out;
+}
 const nvArred = x => Math.round(x * 1e6) / 1e6;
 
 // Exclusões feitas neste aparelho: 'coleção|id' → momento da exclusão
@@ -83,7 +98,7 @@ function nvPendentes(d = db, base = nvBase) {
 // que estava aberta vão para o cofre dela — com o que ainda não subiu — e os da outra fazenda são abertos.
 // Com internet, o que ficou pendente em cada cofre sobe para a fazenda certa, sem precisar abrir a fazenda de novo.
 const NV_COFRE = 'agro-cofre-';
-const nvChavesCofres = () => { const l = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(NV_COFRE)) l.push(k); } } catch { /* sem armazenamento */ } return l; };
+const nvChavesCofres = () => safeStorage.chaves().filter(k => k && k.startsWith(NV_COFRE));
 const nvLerCofre = id => nvLer(NV_COFRE + id, null);
 function nvPendentesCofres() {
   let n = 0;
@@ -250,8 +265,11 @@ function nvAplicar(row, exclusoes) {
   }
   if (hLocal === hRemoto) { nvBase[k] = nvBaseDe(c, remoto); return 0; }
   if (!localAlterado) { lista[i] = remoto; nvBase[k] = nvBaseDe(c, remoto); return 1; }
-  // Alterado nos dois lados: vale o mais recente; no estoque, soma o que este aparelho lançou ao saldo do servidor
-  let fica = (remoto._mod || 0) > (local._mod || 0) ? remoto : local;
+  // Alterado nos dois lados: junta campo a campo (com a cópia da base) ou, sem a cópia (bases antigas), vale o mais recente;
+  // no estoque, soma o que este aparelho lançou ao saldo do servidor
+  let baseReg = null; try { baseReg = typeof base?.[2] === 'string' ? JSON.parse(base[2]) : null; } catch { baseReg = null; }
+  let fica = baseReg ? nvJuntarCampos(c, baseReg, local, remoto) : (remoto._mod || 0) > (local._mod || 0) ? remoto : local;
+  if (!baseReg && c === 'machines' && Number(local.hours) > Number(remoto.hours || 0) && fica === remoto) fica = {...remoto, hours: local.hours};
   if (c === 'stock' && base && base.length > 1) fica = {...fica, qty: nvArred((Number(remoto.qty) || 0) + (Number(local.qty) || 0) - (Number(base[1]) || 0))};
   nvBase[k] = nvBaseDe(c, remoto);
   if (nvHash(fica) === hLocal) return 0;
@@ -699,7 +717,7 @@ async function nvFinalizarSaida(apagar) {
     nvChavesCofres().forEach(k => safeStorage.del(k)); // dados guardados de outras fazendas também saem (já foram enviados)
     db.settings = {...emptyDb().settings}; salvarSemNuvem();
     // Cópias guardadas (antes de sincronizar, dados danificados) também saem
-    try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (/^agro-db-(antes-sync|corrompido)/.test(k)) localStorage.removeItem(k); } } catch { /* ignora */ }
+    for (const k of safeStorage.chaves()) if (/^agro-db-(antes-sync|corrompido)/.test(k)) safeStorage.del(k);
   }
   nvAplicarPapel(); nvSalvar(); applySettings(); nvPortao(); render();
   showToast(apagar ? 'Você saiu e os dados deste aparelho foram apagados' : 'Você saiu da conta');

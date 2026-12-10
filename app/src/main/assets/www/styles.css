@@ -2722,3 +2722,6 @@ input.trv-so-ler{opacity:.7;background:color-mix(in srgb,var(--line) 40%,transpa
 .nota-op{display:grid;gap:3px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 .nota-op small{color:var(--muted);font-weight:500}
 .nota-op.primary{border-color:var(--blue,#2563eb);background:color-mix(in srgb,var(--blue,#2563eb) 10%,var(--panel))}
+
+/* Acabamento (beta18) */
+@media (max-width: 760px){ .fin-tot b{font-size:clamp(1.2rem,6.2vw,1.9rem);white-space:nowrap} }

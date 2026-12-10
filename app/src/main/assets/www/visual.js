@@ -101,10 +101,17 @@ addEventListener('DOMContentLoaded', () => {
 addEventListener('keydown', e => { if (e.key === 'Escape') fecharAtalhos(); });
 
 // ---------- Situação da sincronização sempre à vista no topo ----------
+// O que falta enviar, recalculado só quando os dados mudam (gravação ou sincronização), não a cada tela
+let pendTopo = {v: -1, base: null, n: 0};
+function pendentesNoTopo() {
+  const v = typeof mpVersaoDados === 'number' ? mpVersaoDados : -2;
+  if (pendTopo.v !== v || pendTopo.base !== nvBase || v === -2) pendTopo = {v, base: nvBase, n: nvPendentes().length};
+  return pendTopo.n;
+}
 function textoSync() {
   const ligado = typeof nvVinculado === 'function' && nvVinculado();
   if (!ligado) return {cls: navigator.onLine === false ? 'aviso' : 'ok', curto: navigator.onLine === false ? 'Offline' : '', longo: navigator.onLine === false ? 'Modo offline ativo' : 'Disponível offline'};
-  const pend = typeof nvPendentes === 'function' ? nvPendentes().length : 0, pendTxt = pend ? `${pend} aguardando envio` : '';
+  const pend = typeof nvPendentes === 'function' ? pendentesNoTopo() : 0, pendTxt = pend ? `${pend} aguardando envio` : '';
   if (typeof nvStatus !== 'undefined' && nvStatus === 'sincronizando') return {cls: 'sync', curto: 'Enviando…', longo: 'Sincronizando…'};
   if (navigator.onLine === false || nvStatus === 'offline') return {cls: 'aviso', curto: pend ? `${pend} na fila` : 'Sem internet', longo: `Sem internet${pend ? ' • ' + pendTxt : ' • tudo enviado'}`};
   if (nvStatus === 'erro') return {cls: 'erro', curto: 'Erro', longo: 'Erro ao sincronizar' + (pendTxt ? ' • ' + pendTxt : '')};
