@@ -119,7 +119,7 @@ VIEWS.combustivel = () => {
   const maquinas = db.machines.map(m => ({m, r: resumoConsumo(m.id), l: lista.filter(f => f.machineId === m.id).reduce((s, f) => s + Number(f.liters || 0), 0)})).filter(x => x.r || x.l);
   const avisos = maquinas.filter(x => x.r?.acima);
   const linha = f => `<tr><td>${fmtDate(f.date)}</td><td><strong>${esc(machineName(f.machineId) || 'Máquina removida')}</strong>${f.operator ? `<br><small style="color:var(--muted)">${esc(f.operator)}</small>` : ''}</td><td class="num">${num(f.liters)} L</td><td class="num">${num(f.hours)} ${unidMed(find('machines', f.machineId))}</td><td>${f.cheio === 'Sim' ? chip('Tanque cheio', 'blue') : chip('Parcial', 'gray')}</td><td>${f.origem === 'estoque' ? 'Estoque' : 'Posto'}</td><td class="num">${(c => c.v > 0 ? `R$ ${num(c.v, 2)}${c.est ? '<br><small>estimado</small>' : ''}` : '—')(custos.get(f.id))}</td><td>${mini('Excluir', 'cb-del', f.id, 'del')}</td></tr>`;
-  return head('Combustível', 'Abastecimentos por máquina e consumo pelo método do tanque cheio', btn('+ Abastecimento', 'cb-new')) +
+  return head('Combustível', 'Abastecimentos por máquina e consumo pelo método do tanque cheio', (db.fuel.length ? btn('Exportar (CSV)', 'csv', 'fuel', 'secondary') : '') + btn('+ Abastecimento', 'cb-new')) +
     `<div class="filters">${PERIODOS_COMB.map(([k, r]) => `<button class="${k === combPeriodo ? 'active' : ''}" data-act="cb-periodo" data-id="${k}">${r}</button>`).join('')}</div>
     <section class="es-kpis">
       <article class="card kpi"><div class="label">Litros abastecidos</div><div class="value">${num(litros)} L</div><div class="hint">${plural(lista.length, 'abastecimento', 'abastecimentos')}</div></article>
