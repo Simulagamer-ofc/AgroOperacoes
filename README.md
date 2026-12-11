@@ -4,6 +4,13 @@ Aplicativo Android offline para operações agrícolas, máquinas, manutenção,
 
 ## Versão atual
 
+`1.2.29-beta20` — **Bases oficiais sem acumular, planilhas e letras maiores.**
+- **Agrofit e ZARC no servidor:** a versão antiga das bases do MAPA não saía (o apagamento passava do limite de 8 segundos da API) e cada atualização semanal somava ~70 MB, o que encheria o banco do plano gratuito em poucas semanas. Agora o próprio banco apaga aos poucos, a cada 10 minutos, só o que não é a versão atual nem a que está sendo baixada. A cópia velha que tinha sobrado já foi apagada (o banco foi de 199 MB para 117 MB).
+- **Agendador:** só chama a importação quando ela está em andamento ou vencida (antes, a cada minuto, ~43 mil chamadas por mês para nada).
+- **Planilhas (CSV):** abastecimentos, colheitas e chuvas, além de operações e estoque. Em Relatórios, um botão "Exportar planilha (CSV)" pergunta o que exportar; em Combustível, Chuvas e Produção, um botão direto.
+- **Letras:** nenhum texto das telas fica abaixo de 12 px (antes ~20 tipos de texto ficavam com 10–11,5 px: menu lateral, cabeçalho das tabelas, versão, detalhes). Só o nome da fazenda no mapa e os créditos do mapa continuam menores, para não cobrir os talhões.
+- **Banco:** índices nas chaves sem índice e um índice repetido removido (avisos do Supabase).
+
 `1.2.29-beta19` — **Uma aba de cada vez, funções com limite e IA com aviso claro.**
 - **Duas abas no computador:** quando o MercaPlant abre em outra aba, a anterior para de gravar e avisa ("O MercaPlant foi aberto em outra aba"), com o botão "Usar nesta aba". Antes, a última aba a gravar apagava o que a outra tinha lançado.
 - **Funções do servidor abertas** (satélite, INMET, REDEMET): limite de consultas por endereço, para quem pegar a chave pública do app não usar sem limite (o uso normal, mesmo com a fazenda inteira no mesmo endereço, fica bem abaixo).

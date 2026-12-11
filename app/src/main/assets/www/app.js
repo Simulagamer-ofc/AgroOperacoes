@@ -1146,7 +1146,7 @@ function dadosRelatorio() {
 }
 VIEWS.relatorios = () => {
   const {from, ops, byType, maxType, hoursBy, maxH, consumption, custosManut, maintCost, outrosGastos, area} = dadosRelatorio();
-  return head('Relatórios', `Resumo dos últimos ${reportDays} dias (desde ${fmtDate(from)})`, btn('Baixar relatório (PDF)', 'relatorio-pdf') + btn('Enviar PDF (WhatsApp)', 'relatorio-pdf-enviar', '', 'secondary') + btn('Exportar operações (CSV)', 'csv', 'operations', 'secondary') + btn('Exportar estoque (CSV)', 'csv', 'stock', 'secondary')) +
+  return head('Relatórios', `Resumo dos últimos ${reportDays} dias (desde ${fmtDate(from)})`, btn('Baixar relatório (PDF)', 'relatorio-pdf') + btn('Enviar PDF (WhatsApp)', 'relatorio-pdf-enviar', '', 'secondary') + btn('Exportar planilha (CSV)', 'csv-escolher', '', 'secondary')) +
     `<div class="filters">${[7, 30, 90, 365].map(d => `<button class="${d === reportDays ? 'active' : ''}" data-act="rep-days" data-id="${d}">${d === 365 ? '12 meses' : d + ' dias'}</button>`).join('')}</div>
     <section class="kpis">
       <article class="card kpi"><div class="label">Operações no período</div><div class="value">${ops.length}</div><div class="hint">${ops.filter(o => o.status === 'Concluída').length} concluídas</div></article>
@@ -1304,8 +1304,19 @@ function restoreBackup(text) {
 
 const CSV_DEFS = {
   operations: ['operacoes', [['Data', o => fmtDate(o.date)], ['Hora', o => o.time], ['Tipo', o => o.type], ['Local', opPlace], ['Máquina', o => machineName(o.machineId)], ['Outras máquinas', o => (o.maquinas || []).map(machineName).filter(Boolean).join(', ')], ['Área (ha)', o => opTemArea(o) ? o.area : ''], ['Sementes (kg)', o => o.kg], ['Operador', o => o.operator], ['Situação', o => o.status], ['Observações', o => o.notes]], db => db.operations.slice().sort(byDateDesc)],
-  stock: ['estoque', [['Item', s => s.name], ['Categoria', s => s.category], ['Saldo', s => s.qty], ['Unidade', s => s.unit], ['Mínimo', s => s.min], ['Local', s => s.location], ['Custo médio (R$/un)', s => custoMedio(s) ?? ''], ['Valor em estoque (R$)', s => custoMedio(s) != null ? Math.round(custoMedio(s) * Number(s.qty || 0) * 100) / 100 : '']], db => db.stock]
+  stock: ['estoque', [['Item', s => s.name], ['Categoria', s => s.category], ['Saldo', s => s.qty], ['Unidade', s => s.unit], ['Mínimo', s => s.min], ['Local', s => s.location], ['Custo médio (R$/un)', s => custoMedio(s) ?? ''], ['Valor em estoque (R$)', s => custoMedio(s) != null ? Math.round(custoMedio(s) * Number(s.qty || 0) * 100) / 100 : '']], db => db.stock],
+  fuel: ['abastecimentos', [['Data', f => fmtDate(f.date)], ['Máquina', f => machineName(f.machineId) || 'Máquina removida'], ['Litros', f => Number(f.liters) || ''], ['Horímetro/odômetro', f => Number(f.hours) || ''], ['Tanque', f => f.cheio === 'Sim' ? 'Cheio' : 'Parcial'], ['Origem', f => f.origem === 'estoque' ? 'Estoque' : 'Posto'], ['Valor (R$)', f => Number(f.value) > 0 ? Number(f.value) : ''], ['Operador', f => f.operator], ['Observações', f => f.notes]], db => db.fuel.slice().sort(byDateDesc)],
+  colheitas: ['colheitas', [['Data', c => fmtDate(c.date)], ['Talhão', c => fieldName(c.fieldId) || 'Talhão removido'], ['Cultura', c => c.cultura], ['Safra', c => c.season], ['Peso (kg)', c => Number(c.kg) || ''], ['Sacas (60 kg)', c => Number(c.kg) > 0 ? Math.round(Number(c.kg) / KG_SACA_GRAO * 10) / 10 : ''], ['Umidade (%)', c => c.umidade ?? ''], ['Destino', c => c.destino], ['Observações', c => c.notes]], db => db.colheitas.slice().sort(byDateDesc)],
+  chuvas: ['chuvas', [['Data', c => fmtDate(c.date)], ['Hora', c => c.hora], ['Local', c => fieldName(c.fieldId) || 'Sede'], ['Chuva (mm)', c => Number(c.mm)], ['Origem', c => c.fonte || 'pluviômetro'], ['Observações', c => c.notes]], db => db.chuvas.slice().sort(byDateDesc)]
 };
+// Relatórios: um botão só; a pessoa escolhe o que exportar (abre no Excel e no Google Planilhas)
+const CSV_NOMES = {operations: 'Operações', stock: 'Estoque', fuel: 'Abastecimentos', colheitas: 'Colheitas', chuvas: 'Chuvas'};
+function escolherCsv() {
+  const lista = {operations: db.operations, stock: db.stock, fuel: db.fuel, colheitas: db.colheitas, chuvas: db.chuvas};
+  openForm({title: 'Exportar planilha (CSV)', sub: 'Abre no Excel ou no Google Planilhas. Todos os registros, do mais novo para o mais antigo.', values: {tipo: 'operations'}, submit: 'Baixar',
+    fields: [{k: 'tipo', label: 'O que exportar', type: 'select', required: true, full: true, options: Object.entries(CSV_NOMES).map(([value, nome]) => ({value, label: `${nome} (${(lista[value] || []).length})`}))}],
+    onSubmit: v => { if (!CSV_DEFS[v.tipo]) return 'Escolha o que exportar'; exportCsv(v.tipo); }});
+}
 function exportCsv(kind) {
   const [name, cols, rows] = CSV_DEFS[kind];
   const cell = v => { const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -1390,6 +1401,7 @@ const ACTIONS = {
   'st-ajuste': id => movementForm(id, 'Ajuste de inventário'),
   'rep-days': id => { reportDays = Number(id); render(); },
   'csv': id => exportCsv(id),
+  'csv-escolher': escolherCsv,
   'backup': exportBackup,
   'restore': () => $('#restoreInput').click(),
   'seed': () => db.lots.some(l => ['SM-024', 'SM-026'].includes(l.code)) ? showToast('Os dados de exemplo já foram carregados neste aparelho') : confirmDialog('Adicionar dados de exemplo aos registros deste dispositivo?', loadSamples, 'Carregar'),

@@ -2,8 +2,9 @@
 //   agrofit  produtos formulados registrados (~400 MB): cultura × alvo × ingrediente ativo × classe × modo de ação (+ os registros)
 //            e, à parte (agrofit_marca), cada produto: nome comercial, empresa, formulação e classes — nunca dose
 //   zarc     tábua de risco da safra atual (~260 MB): janelas de plantio dos municípios das UFs em ZARC_UFS (padrão RS)
-// Os arquivos são grandes: cada chamada lê um pedaço (Range de 6 MB, aos poucos) e guarda; o pg_cron chama a cada minuto.
-// Nova versão a cada 7 dias (Agrofit) ou 15 dias (ZARC); a versão antiga só sai quando a nova termina.
+// Os arquivos são grandes: cada chamada lê um pedaço (Range de 6 MB, aos poucos) e guarda; o pg_cron chama a cada minuto
+// quando há trabalho (dados_oficiais_pendente). Nova versão a cada 7 dias (Agrofit) ou 15 dias (ZARC: mude também lá);
+// a versão antiga só sai depois que a nova termina (dados_oficiais_limpar, pelo pg_cron a cada 10 minutos).
 // Publicar com verify_jwt = false: a função confere a chave do agendador (tabela dados_oficiais_chave).
 import {createClient, type SupabaseClient} from 'npm:@supabase/supabase-js@2';
 import {campos, colunas, linhaAgrofit, linhasDoFluxo, linhaZarc} from './nucleo.ts';
@@ -83,12 +84,8 @@ async function pedaco(adm: SupabaseClient, fonte: string, st: Record<string, unk
   const terminou = fim >= total;
   await adm.from('dados_oficiais').update({proximo: fim, linhas: Number(st.linhas || 0) + guardadas, colunas: cab, atualizado: new Date().toISOString(), erro: null,
     ...(terminou ? {atual: versao, concluido: new Date().toISOString()} : {})}).eq('fonte', fonte);
-  if (terminou) { // a versão nova está completa: tira a antiga
-    for (const t of fonte === 'agrofit' ? ['agrofit', 'agrofit_marca'] : [fonte]) {
-      const {error} = await adm.from(t).delete().neq('versao', versao);
-      if (error) console.warn('limpar', t, error.message);
-    }
-  }
+  // A versão antiga sai pelo banco (dados_oficiais_limpar, no pg_cron, aos poucos): pela API o apagamento de
+  // ~143 mil linhas passava do limite de 8 segundos e não terminava.
   return {fonte, de: ini, ate: fim, total, guardadas, terminou};
 }
 
